@@ -48,3 +48,13 @@ test("chooseReading normalizes u/v, picks minimum edit distance, and breaks ties
   assert.equal(chooseReading([], "lu"), "lu");
   assert.equal(chooseReading(null, "lu"), "lu");
 });
+
+test("alignTranscript reading overrides resolve context polyphones like 夕 → xi", () => {
+  const dict = { 夕: "xi,yi", 阳: "yang", 长: "zhang,chang", 亭: "ting" };
+  const sunset = alignTranscript(["夕", "阳"], ["yi", "yang"], dict, ["xi", null]);
+  assert.equal(sunset.byToken[0].isMatch, false);
+  assert.deepEqual(sunset.byToken[0].readings, ["xi"]);
+  assert.equal(chooseReading(sunset.byToken[0].readings, "yi"), "xi");
+  const pavilion = alignTranscript(["长", "亭"], ["chang", "ting"], dict, ["chang", null]);
+  assert.equal(chooseReading(pavilion.byToken[0].readings, "chang"), "chang");
+});

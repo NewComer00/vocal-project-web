@@ -334,6 +334,72 @@ function loadPinyinDict() {
   if (!pinyinDictPromise) pinyinDictPromise = import("./pinyin_dict.js").then((m) => m.PINYIN_DICT);
   return pinyinDictPromise;
 }
+let pinyinProPromise = null;
+let pinyinProLoaded = null;
+const pinyinProWaiters = new Map();
+let pinyinProRequestSeq = 0;
+function loadPinyinPro() {
+  if (pinyinProLoaded || globalThis.pinyinPro) return Promise.resolve(pinyinProLoaded || globalThis.pinyinPro);
+  if (!pinyinProPromise) {
+    pinyinProPromise = new Promise((resolve, reject) => {
+      const id = ++pinyinProRequestSeq;
+      pinyinProWaiters.set(id, { resolve, reject });
+      worker.postMessage({ type: "load-pinyin-pro", id });
+    }).then((bytes) => new Promise((resolve, reject) => {
+      const blob = new Blob([bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)], { type: "text/javascript" });
+      const url = URL.createObjectURL(blob);
+      const script = document.createElement("script");
+      script.src = url;
+      script.async = true;
+      script.onload = () => {
+        URL.revokeObjectURL(url);
+        script.remove();
+        if (globalThis.pinyinPro) resolve(globalThis.pinyinPro);
+        else reject(new Error("pinyin-pro 未导出"));
+      };
+      script.onerror = () => {
+        URL.revokeObjectURL(url);
+        script.remove();
+        reject(new Error("pinyin-pro 脚本执行失败"));
+      };
+      document.head.appendChild(script);
+    })).then((api) => {
+      pinyinProLoaded = api;
+      return api;
+    }).catch((e) => {
+      pinyinProPromise = null;
+      throw e;
+    });
+  }
+  return pinyinProPromise;
+}
+function contextualReadings(text, pinyinPro) {
+  const textChars = [...String(text || "")];
+  let result = null;
+  try {
+    result = pinyinPro.pinyin(text, { toneType: "none", type: "array", v: true });
+  } catch {
+    result = null;
+  }
+  const aligned = Array.isArray(result) && result.length === textChars.length;
+  const chars = [];
+  const readings = [];
+  for (let i = 0; i < textChars.length; i++) {
+    const ch = textChars[i];
+    if (!/\p{Script=Han}/u.test(ch)) continue;
+    let reading = aligned ? String(result[i] || "").toLowerCase().replace(/ü/g, "v") : "";
+    if (!reading) {
+      try {
+        reading = String(pinyinPro.pinyin(ch, { toneType: "none", type: "array", v: true })[0] || "").toLowerCase().replace(/ü/g, "v");
+      } catch {
+        reading = "";
+      }
+    }
+    chars.push(ch);
+    readings.push(reading);
+  }
+  return { chars, readings };
+}
 function clearAutoText() {
   if (state.gtAuto) {
     els.gtInput.value = "";
@@ -815,6 +881,13 @@ worker.addEventListener("message", (ev) => {
     setStatus("error", "模型加载失败", "", { error: message });
     log(`模型加载失败：${message}`);
     updateControls();
+  } else if (msg.type === "pinyin-pro") {
+    const waiter = pinyinProWaiters.get(msg.id);
+    if (waiter) {
+      pinyinProWaiters.delete(msg.id);
+      if (msg.error) waiter.reject(new Error(msg.error));
+      else waiter.resolve(msg.bytes instanceof Uint8Array ? msg.bytes : new Uint8Array(msg.bytes || []));
+    }
   } else if (msg.type === "result") {
     if (msg.id !== undefined && msg.id !== state.currentReq) return;
     finishAnalysis(msg);
@@ -841,6 +914,8 @@ worker.addEventListener("message", (ev) => {
 });
 worker.addEventListener("error", (ev) => {
   const message = ev.message || "Worker 发生错误";
+  for (const [, waiter] of pinyinProWaiters) waiter.reject(new Error(message));
+  pinyinProWaiters.clear();
   log(`Worker 错误：${message}`);
   if (!state.ready) {
     setStatus("error", "模型加载失败", "", { error: message });
@@ -1354,10 +1429,28 @@ async function rebuildProject(reason = "settings") {
     try {
       const dict = await loadPinyinDict();
       if (seq !== state.rebuildSeq) return;
+      let contextReadings = null;
+      try {
+        const pinyinPro = await loadPinyinPro();
+        if (seq !== state.rebuildSeq) return;
+        const ctx = contextualReadings(rawText, pinyinPro);
+        if (ctx.chars.length === chars.length) {
+          const norm = (r) => String(r || "").toLowerCase().replace(/[üv]/g, "u");
+          contextReadings = ctx.readings.map((reading, idx) => {
+            if (!reading) return null;
+            const allowed = String(dict[chars[idx]] || "").split(",").filter(Boolean);
+            if (!allowed.length) return reading;
+            return allowed.some((r) => norm(r) === norm(reading)) ? reading : null;
+          });
+        }
+      } catch (e) {
+        contextReadings = null;
+      }
       const alignment = alignTranscript(
         chars,
         state.tokens.map((t) => String(t.text || "").toLowerCase()),
         dict,
+        contextReadings,
       );
       const corrections = [];
       tokens = state.tokens.map((t, idx) => {

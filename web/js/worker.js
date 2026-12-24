@@ -52,6 +52,14 @@ const ORT_WASM_CDN_CANDIDATES = [
   { url: "https://gcore.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm", host: "gcore.jsdelivr.net", label: "jsDelivr Gcore", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
   { url: "https://unpkg.com/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm", host: "unpkg.com", label: "unpkg", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
 ];
+const PINYIN_PRO_SIZE = 325698;
+const PINYIN_PRO_SHA256 = "a488173470768ace074c3c4fffbb880e83523b3aa9598a8147c930e7f2d5c7dc";
+const PINYIN_PRO_CDN_CANDIDATES = [
+  { url: "https://cdn.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js", host: "cdn.jsdelivr.net", label: "jsDelivr", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
+  { url: "https://fastly.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js", host: "fastly.jsdelivr.net", label: "jsDelivr Fastly", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
+  { url: "https://gcore.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js", host: "gcore.jsdelivr.net", label: "jsDelivr Gcore", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
+  { url: "https://unpkg.com/pinyin-pro@3.29.5/dist/index.js", host: "unpkg.com", label: "unpkg", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
+];
 const GAME_CONFIG_PATH = "../models/game/config.json";
 const GAME_CONFIG_SIZE = 198;
 const GAME_CONFIG_SHA256 = "60dfe7e7b57db29475604eeea9b2abf5f8cd2a49326f1f4bc0e1c14ed151a55e";
@@ -888,6 +896,22 @@ self.onmessage = async (ev) => {
   if (HF_MIRROR_MODES.has(msg.hfMirrorMode)) setHfMirrorMode(msg.hfMirrorMode);
   try {
     if (type === "set-hf-mirror-mode") {
+      return;
+    }
+    if (type === "load-pinyin-pro") {
+      try {
+        const bytes = await loadCachedAsset({
+          id: "vendor/pinyin-pro/index.js",
+          label: "pinyin-pro",
+          size: PINYIN_PRO_SIZE,
+          sha: PINYIN_PRO_SHA256,
+          stage: "pinyin-pro",
+          getCandidates: PINYIN_PRO_CDN_CANDIDATES,
+        });
+        post("pinyin-pro", { id, bytes });
+      } catch (e) {
+        post("pinyin-pro", { id, error: errMsg(e) });
+      }
       return;
     }
     if (type === "cancel") {

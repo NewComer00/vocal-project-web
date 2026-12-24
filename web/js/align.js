@@ -16,10 +16,12 @@ export function extractHanzi(text) {
 // Pairing a mismatched char/token (9) is cheaper than skipping both (20), so
 // ASR mistakes stay attached to the right character while the DP still prefers
 // exact polyphonic reading matches and handles missing/extra characters.
-export function alignTranscript(chars, tokens, dict) {
+export function alignTranscript(chars, tokens, dict, readingOverrides = null) {
   const M = chars.length;
   const N = tokens.length;
-  const readings = chars.map((ch) => {
+  const readings = chars.map((ch, idx) => {
+    const override = readingOverrides && readingOverrides[idx];
+    if (override) return [String(override)];
     const raw = dict && dict[ch];
     if (!raw) return [];
     return raw.split(",").filter(Boolean);
