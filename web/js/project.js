@@ -172,6 +172,12 @@ export function samplePitchSplice(splice, t) {
 // boundary mismatch between token intervals and assigned GAME note spans, with
 // a per-token deviation penalty to prefer one note per syllable unless timing
 // or note count supports continuations/skips.
+//
+// A note's onset is also a strong ownership anchor. Without that term, a note
+// crossing an ASR boundary can be charged to the following token merely because
+// doing so makes the *outer end* of that token's note group closer. That shifts
+// all subsequent lyrics even though the note onset is visibly inside the prior
+// syllable (a common pattern in sung demos such as 茉莉花).
 export function alignTokensToGameNotes(tokens, notes) {
   const M = tokens.length;
   const N = notes.length;
@@ -184,6 +190,17 @@ export function alignTokensToGameNotes(tokens, notes) {
   // and token counts force a rigid 1:1 shift of the following lyrics.
   const SKIP_COST = 0.4;
   const EXTRA_COST = 0.4;
+  const ONSET_OUTSIDE_COST = 2.0;
+  const CENTER_OUTSIDE_COST = 0.35;
+  const BOUNDARY_EPSILON = 0.02;
+  const distanceToToken = (time, start, end) => {
+    // Treat token intervals as [start, end): a note beginning exactly at the
+    // next token's start belongs to that next token. The tiny epsilon makes an
+    // exact end boundary deterministic without disturbing normal timestamps.
+    if (time < start) return start - time;
+    if (time >= end) return time - end + BOUNDARY_EPSILON;
+    return 0;
+  };
   const dp = Array.from({ length: M + 1 }, () => new Float64Array(N + 1).fill(INF));
   const backA = Array.from({ length: M + 1 }, () => new Int32Array(N + 1));
   const backK = Array.from({ length: M + 1 }, () => new Int32Array(N + 1));
@@ -192,6 +209,17 @@ export function alignTokensToGameNotes(tokens, notes) {
     const token = tokens[j - 1];
     const ts = Number(token.start);
     const te = Number(token.end);
+    // Build prefix costs once per token so the O(M·N²) dynamic program does
+    // not become O(M·N³) when a sung syllable is split into many GAME notes.
+    const onsetOutsidePrefix = new Float64Array(N + 1);
+    const centerOutsidePrefix = new Float64Array(N + 1);
+    for (let noteIndex = 0; noteIndex < N; noteIndex++) {
+      const note = notes[noteIndex];
+      onsetOutsidePrefix[noteIndex + 1] = onsetOutsidePrefix[noteIndex]
+        + distanceToToken(note.onset, ts, te);
+      centerOutsidePrefix[noteIndex + 1] = centerOutsidePrefix[noteIndex]
+        + distanceToToken((note.onset + note.offset) / 2, ts, te);
+    }
     // Empty token group (skipped syllable).
     for (let i = 0; i <= N; i++) {
       const c = dp[j - 1][i] + SKIP_COST;
@@ -207,7 +235,13 @@ export function alignTokensToGameNotes(tokens, notes) {
       for (let a = 0; a < i; a++) {
         const k = i - a;
         const n0 = notes[a];
-        const cost = (k - 1) * EXTRA_COST + Math.abs(ts - n0.onset) + Math.abs(te - n1.offset);
+        const onsetOutside = onsetOutsidePrefix[i] - onsetOutsidePrefix[a];
+        const centerOutside = centerOutsidePrefix[i] - centerOutsidePrefix[a];
+        const boundaryCost = Math.abs(ts - n0.onset) + Math.abs(te - n1.offset);
+        const cost = (k - 1) * EXTRA_COST
+          + boundaryCost
+          + ONSET_OUTSIDE_COST * onsetOutside
+          + CENTER_OUTSIDE_COST * centerOutside;
         const c = dp[j - 1][a] + cost;
         if (c < dp[j][i]) {
           dp[j][i] = c;

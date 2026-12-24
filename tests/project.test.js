@@ -73,6 +73,21 @@ test("alignTokensToGameNotes performs monotonic alignment, continuations, and sk
   assert.deepEqual(skipped, [[], [0]]);
 });
 
+test("alignTokensToGameNotes keeps a split note with the token where it starts", () => {
+  // The middle note crosses the token boundary. Comparing only the outer
+  // group endpoints used to attach it to token 2 and shift every lyric after
+  // this point by one note.
+  const assignments = alignTokensToGameNotes(
+    [{ start: 0, end: 1 }, { start: 1, end: 2 }],
+    [
+      { onset: 0, offset: 0.5, pitch: 60 },
+      { onset: 0.5, offset: 1.5, pitch: 62 },
+      { onset: 1.5, offset: 2, pitch: 64 },
+    ],
+  );
+  assert.deepEqual(assignments, [[0, 1], [2]]);
+});
+
 test("buildVocalProject builds IR with timing, transpose, pitch curve, and continuation", () => {
   const pitch = {
     time: [0, 0.25, 0.5, 0.75, 1],
