@@ -6,9 +6,9 @@
 
 1. **输入与参考文本**
    - **录音 / 上传**：wav、mp3、m4a、flac、ogg、webm，解码为 16 kHz（PinyinASR / hybrid 音高）与 44.1 kHz（GAME）单声道，上限 60 秒。
-   - **内置 demo**：四首公版古诗词 demo（静夜思 / 春晓 / 相思 / 登鹳雀楼），位于输入卡片顶部，一键载入并填入参考文本；音频为离线合成的 TTS 示例，详见 [THIRD_PARTY.md](../THIRD_PARTY.md)。
+   - **内置 demo**：四首公版古诗词（静夜思 / 春晓 / 相思 / 登鹳雀楼）、五段抽象梗音频（我tm莱纳 / 好果汁 / 你就是歌姬吧 / 哦齁齁齁 / 飞起来）与三首人声曲（明天会更好 / 茉莉花 / 送别），位于输入卡片顶部，一键载入并填入参考文本；音频来源与归属详见 [THIRD_PARTY.md](../THIRD_PARTY.md)。
    - **在线 TTS**：浏览器通过 WebSocket 直连 Microsoft Edge TTS（`web/js/tts.js`，含 Sec-MS-GEC 生成），支持女声/男声、语速/音调/音量、试听与复用试听音频，最多 500 字；合成后自动填入参考文本并分析。
-   - **可选参考文本**：`web/js/align.js` + `pinyin_dict.js` 用多音字词典与编辑距离对齐拼音音节并修正识别读音（u/v 等效）。最终歌词仍为拼音，未匹配音节保留并提示。
+   - **可选参考文本**：`web/js/align.js` 对齐参考文本与拼音音节并修正识别读音（u/v 等效）；优先用 `pinyin-pro` 的上下文短语消歧决定多音字读音（如“夕阳”读 xi、“长亭”读 chang；首次使用时从 jsDelivr / unpkg 下载并校验 SHA-256 后缓存到统一资源缓存），`pinyin_dict.js` 保留为回退词典。最终歌词仍为拼音，未匹配音节保留并提示。
 
 2. **PinyinASR 识别**（`worker.js` + `refine.js`）
    - INT8 量化 CTC 模型输出无调拼音；10 ms RMS 能量包络细化时间戳。
@@ -37,7 +37,7 @@
 
 ## 界面
 
-- 顶部：GitHub 仓库、帮助面板；右上角 **HF 镜像三态开关**（自动 / 开启 / 关闭，保存在 `localStorage` `vocal-hf-mirror-mode-v1`，影响 HF 托管的 ONNX 下载，失效自动回退另一源）。
+- 顶部：GitHub 仓库、帮助面板（分页布局：工作流程 / 安装为本地应用 / 参考与许可证）；右上角 **HF 镜像三态开关**（自动 / 开启 / 关闭，保存在 `localStorage` `vocal-hf-mirror-mode-v1`，影响 HF 托管的 ONNX 下载，失效自动回退另一源）。
 - 输入：示例 demo 面板与录音 / 上传 / TTS 三个 Tab；参考文本、BPM、网格、工程名、升降调设置；右上角「复位全部」。
   - 工程名：demo 用预设名、上传取文件名、录音/TTS 自动生成时间戳或文本名；手动修改后当前音频内保留，切换音频或复位后重新自动填写。
 - 状态与进度：状态卡片显示模型/分析进度、音节数、音符数、时长、音高帧、耗时、BPM/网格；下载阶段按字节显示确定性进度，初始化/校验/会话创建显示不确定进度；状态卡片滚出视口时顶部显示悬浮进度条。
@@ -45,7 +45,7 @@
   - 桌面：普通滚轮等比缩放，`Shift` 只缩放 X、`Alt` 只缩放 Y；时间轴/音高轴悬停滚轮仅缩放对应轴；拖拽平移，双击重置。
   - 移动端：单指平移、双指横向/纵向/斜向捏合；缩放上限 X 约 256×、Y 约 64×，仅影响视图。
 - 结果：音符表（Tick、时间、音高、拼音歌词、置信度；局部调参找回的音符带「调参」标记）与四种导出按钮；日志卡片记录加载、缓存、分析、导出。
-- 页面底部：「安装为本地应用」按钮、PWA/离线状态提示、「清除模型缓存」按钮与当前模型缓存大小；清除 Cache Storage / IndexedDB 中的模型缓存（当前页面已加载的模型仍可用，刷新后需重新下载）。
+- 页面底部：「安装为本地应用」按钮及其旁边带下划线的「这是什么？」帮助链接（点击后打开帮助面板的「安装为本地应用」分页并定位、高亮 Windows Edge 示例）、PWA/离线状态提示、「清除模型缓存」按钮（点击先弹出确认窗口，确认后清除）与当前模型缓存大小；清除 Cache Storage / IndexedDB 中的模型缓存（当前页面已加载的模型仍可用，刷新后需重新下载）。
 
 ## 模型下载与缓存
 
@@ -67,8 +67,8 @@
 
 ## 离线与本地应用
 
-- **Service Worker**（`web/sw.js`，缓存名 `vocal-shell-v2`）在安装时预缓存应用外壳（HTML/CSS/JS、`vendor` JS、词表/config、4 段古诗词 demo 音频、manifest 与图标），并在 `activate` 时清理旧版外壳缓存、接管页面。
-- **安装为本地应用**：`web/manifest.webmanifest` + `web/icons/` 提供 PWA 安装信息，支持桌面/移动端独立窗口启动；页面底部按钮在支持 `beforeinstallprompt` 的浏览器中直接拉起安装提示，否则提示通过浏览器菜单安装/添加到主屏幕。
+- **Service Worker**（`web/sw.js`，缓存名 `vocal-shell-v17`）在安装时预缓存应用外壳（HTML/CSS/JS、`vendor` JS、词表/config、4 段古诗词音频、5 段抽象梗音频、3 段人声曲音频、manifest 与图标），并在 `activate` 时清理旧版外壳缓存、接管页面。
+- **安装为本地应用**：`web/manifest.webmanifest` + `web/icons/` 提供 PWA 安装信息，支持桌面/移动端独立窗口启动；页面底部按钮在支持 `beforeinstallprompt` 的浏览器中直接拉起安装提示，否则提示通过浏览器菜单安装/添加到主屏幕。帮助面板以 3 个标签页组织内容（工作流程 / 安装为本地应用 / 参考与许可证），「安装为本地应用」页合并展示 Windows Edge 与 Android Firefox 案例，包含工作流程图、Windows Edge 案例（三幅纯 HTML/SVG/CSS 重绘示意图：地址栏安装确认、已安装应用固定选项、开始菜单/任务栏启动）与 Android Firefox 案例（四个步骤的重绘示意图：三个点菜单、更多、添加应用到主屏幕、长按然后拖动图标，以及完成后桌面图标结果图），并标注为示意重绘而非系统截图。
 - **离线可用**：首次在线加载完成且模型就绪后，ONNX / Rust WASM / ORT WASM / 词表/config 均在 Cache Storage 或 IndexedDB 中，应用外壳在 Service Worker 缓存中；断网刷新、打开已安装应用、选择内置 demo 并分析均可正常工作。在线 TTS 仍需网络。
 - **COOP/COEP**：Service Worker 为同源响应补充 `Cross-Origin-Opener-Policy: same-origin`、`Cross-Origin-Embedder-Policy: require-corp` 与 `Cross-Origin-Resource-Policy: same-origin`，在 GitHub Pages 上被接管后的页面（刷新或安装启动）同样可进入 `crossOriginIsolated` 状态以启用多线程 WASM；首次未被接管的访问仍按平台原始响应运行。
 - **注意**：Service Worker 只缓存同源外壳；跨域模型由 Worker 的统一模型缓存在 Cache Storage 中管理。更新外壳文件时需递增 `web/sw.js` 中的 `SHELL_VERSION`。
@@ -116,7 +116,7 @@ vocal-project-web/
     ├── vendor/
     │   ├── ort/                 # ONNX Runtime Web 1.31.1 JS（WASM 运行时 CDN 下载）
     │   └── wasm/                # wasm.js（wasm_bg.wasm 从 HF 下载缓存）
-    ├── demo/                    # 四首古诗词合成 demo（MP3 VBR）
+    ├── demo/                    # 古诗词、抽象梗与人声曲音频示例（MP3 VBR）
     └── licenses/                # 第三方许可证文本
 ```
 

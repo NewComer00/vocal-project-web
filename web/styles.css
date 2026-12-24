@@ -1861,7 +1861,7 @@ body.modal-open { overflow: hidden; }
 }
 .demo-groups {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
 .demo-group {
@@ -1891,6 +1891,16 @@ body.modal-open { overflow: hidden; }
   color: var(--accent-2);
   border-color: color-mix(in srgb, var(--accent-2) 30%, var(--border));
   background: color-mix(in srgb, var(--accent-2) 8%, var(--card));
+}
+.demo-group[data-kind="abstract"] .demo-label {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 32%, var(--border));
+  background: color-mix(in srgb, var(--warning) 9%, var(--card));
+}
+.demo-group[data-kind="vocal"] .demo-label {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 32%, var(--border));
+  background: color-mix(in srgb, var(--success) 9%, var(--card));
 }
 .demo-items {
   display: flex;

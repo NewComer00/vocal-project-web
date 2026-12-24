@@ -3,7 +3,7 @@
 // this service worker keeps the static app shell, vendor JS and demo audio
 // available offline, and injects COOP/COEP so 4-thread WASM works on GitHub Pages.
 
-const SHELL_VERSION = "vocal-shell-v2";
+const SHELL_VERSION = "vocal-shell-v17";
 const SHELL_CACHE = SHELL_VERSION;
 const SHELL_FILES = [
   "./",
@@ -30,6 +30,14 @@ const SHELL_FILES = [
   "./vendor/wasm/wasm.js",
   "./models/pinyin/pinyin_vocab.json",
   "./models/game/config.json",
+  "./demo/abstract_1.mp3",
+  "./demo/abstract_2.mp3",
+  "./demo/abstract_3.mp3",
+  "./demo/abstract_4.mp3",
+  "./demo/abstract_5.mp3",
+  "./demo/vocal_mingtian.mp3",
+  "./demo/vocal_molihua.mp3",
+  "./demo/vocal_songbie.mp3",
   "./demo/jingyesi_female.mp3",
   "./demo/chunxiao_female.mp3",
   "./demo/xiangsi_male.mp3",

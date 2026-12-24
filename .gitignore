@@ -5,5 +5,4 @@ __pycache__/
 *.pyc
 
 *.onnx
-web/demo/abstract_*.mp3
 web/demo/song_*.mp3

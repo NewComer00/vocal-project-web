@@ -32,6 +32,54 @@ const DEMOS = {
     label: "登鹳雀楼·男声",
     text: "白日依山尽，黄河入海流。欲穷千里目，更上一层楼。",
   },
+  abstract1: {
+    file: "./demo/abstract_1.mp3",
+    name: "我tm莱纳",
+    label: "我tm莱纳",
+    text: "团长，我他妈来啦！你人呢？",
+  },
+  abstract2: {
+    file: "./demo/abstract_2.mp3",
+    name: "好果汁",
+    label: "好果汁",
+    text: "指定没有你好果汁吃嗷，你记住了嗷",
+  },
+  abstract3: {
+    file: "./demo/abstract_3.mp3",
+    name: "你就是歌姬吧",
+    label: "你就是歌姬吧",
+    text: "啊团长你就是歌姬吧！",
+  },
+  abstract4: {
+    file: "./demo/abstract_4.mp3",
+    name: "哦齁齁齁",
+    label: "哦齁齁齁",
+    text: "哦哦哦吼吼",
+  },
+  abstract5: {
+    file: "./demo/abstract_5.mp3",
+    name: "飞起来",
+    label: "飞起来",
+    text: "装比我让你飞起来，相信不？",
+  },
+  mingtian: {
+    file: "./demo/vocal_mingtian.mp3",
+    name: "明天会更好",
+    label: "明天会更好",
+    text: "轻轻敲醒沉睡的心灵，慢慢张开你的眼睛，看那忙碌的世界是否依然孤独地转个不停。",
+  },
+  molihua: {
+    file: "./demo/vocal_molihua.mp3",
+    name: "茉莉花",
+    label: "茉莉花",
+    text: "好一朵美丽的茉莉花，好一朵美丽的茉莉花，芬芳美丽满枝桠，又香又白人人夸。",
+  },
+  songbie: {
+    file: "./demo/vocal_songbie.mp3",
+    name: "送别",
+    label: "送别",
+    text: "长亭外，古道边，芳草碧连天。晚风拂柳笛声残，夕阳山外山。",
+  },
 };
 
 

@@ -22,14 +22,24 @@ test("project license is LGPL-3.0-or-later with complete license texts and compl
   const thirdParty = fs.readFileSync(path.join(root, "THIRD_PARTY.md"), "utf8");
   assert.match(thirdParty, /LGPL-3\.0-or-later/);
   assert.match(thirdParty, /LGPLv3/);
-  assert.doesNotMatch(thirdParty, /abstract_1|song_mingtian|明天会更好|死了都要爱/);
+  assert.match(thirdParty, /abstract_1\.mp3/);
+  assert.match(thirdParty, /vocal_mingtian\.mp3/);
+  assert.doesNotMatch(thirdParty, /song_mingtian|死了都要爱/);
 
   const demoDir = path.join(root, "web/demo");
   const demos = fs.readdirSync(demoDir).filter((f) => f.endsWith(".mp3")).sort();
   assert.deepEqual(demos, [
+    "abstract_1.mp3",
+    "abstract_2.mp3",
+    "abstract_3.mp3",
+    "abstract_4.mp3",
+    "abstract_5.mp3",
     "chunxiao_female.mp3",
     "dengguanquelou_male.mp3",
     "jingyesi_female.mp3",
+    "vocal_mingtian.mp3",
+    "vocal_molihua.mp3",
+    "vocal_songbie.mp3",
     "xiangsi_male.mp3",
   ]);
   for (const f of demos) {
