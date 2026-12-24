@@ -367,159 +367,776 @@
     <p class="muted small">PinyinASR、GAME 量化模型与 RMVPE / SwiftF0 模型、ONNX Runtime Web、pinyin-data 及 edge-tts 的许可与归属见 README / THIRD_PARTY.md。无后端，所有音频处理均在浏览器本地完成；ONNX 模型首次使用时下载并缓存。</p>
     <div class="footer-cache">
       <button id="install-app" class="btn primary small install-app-btn" type="button">安装为本地应用</button>
+      <button id="install-help" class="install-help-link" type="button" aria-haspopup="dialog" aria-controls="info-modal" title="查看本地应用安装案例（Windows Edge / Android Firefox）">这是什么？</button>
       <button id="clear-model-cache" class="btn destructive small" type="button">清除模型缓存</button>
       <span id="model-cache-size" class="footer-cache-size" aria-live="polite">缓存大小：计算中…</span>
     </div>
     <p id="pwa-status" class="footer-cache-size footer-pwa-status" hidden></p>
   </footer>
 
+  <div id="clear-cache-modal" class="confirm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="clear-cache-title" aria-describedby="clear-cache-desc">
+    <div class="confirm-backdrop" data-clear-cancel></div>
+    <div class="confirm-card" role="document">
+      <div class="confirm-head">
+        <div class="confirm-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6.5 7l.8 12h9.4l.8-12M10 11v5M14 11v5"/></svg>
+        </div>
+        <h2 id="clear-cache-title">清除模型缓存？</h2>
+      </div>
+      <p id="clear-cache-desc" class="confirm-desc">将清除约 <strong id="clear-cache-size">0 MB</strong> 的本地模型缓存。当前页面仍可使用，但刷新或下次打开需要重新下载。</p>
+      <div class="confirm-actions">
+        <button id="clear-cache-cancel" class="btn outline" type="button">取消</button>
+        <button id="clear-cache-confirm" class="btn destructive" type="button">确认清除</button>
+      </div>
+    </div>
+  </div>
+
   <div id="info-modal" class="info-modal" hidden role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
     <div class="info-modal-backdrop" data-info-close></div>
     <div class="info-modal-card" role="document">
       <div class="info-modal-head">
-        <div>
-          <p class="info-kicker">虚拟歌姬中文调教小助手</p>
-          <h2 id="info-modal-title">项目是如何工作的<span class="info-title-sub">（交互式动态系统框图）</span></h2>
+        <div class="info-brand">
+          <span class="info-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 13.5c1.8-5 3-6.7 4.1-6.7s1.6 6 3 6 2-8.8 3.8-8.8 2.1 9.3 4 9.3 1.6-3.8 3.1-3.8"/></svg>
+          </span>
+          <div class="info-head-text">
+            <p class="info-kicker">虚拟歌姬中文调教小助手</p>
+            <h2 id="info-modal-title">帮助与说明<span class="info-title-sub">交互式系统框图 · 安装为本地应用 · 许可证</span></h2>
+          </div>
         </div>
         <button id="info-close" class="info-close" type="button" aria-label="关闭说明">✕</button>
       </div>
-      <div class="info-modal-body">
-        <p class="info-intro">从一段中文音声到可直接打开的歌声合成工程，整条流水线都在浏览器本地完成。点击框图中的任意模块查看说明；流动的虚线表示数据流向。</p>
-        <div class="diagram-shell">
-          <div class="diagram-topline"><span>交互式流水线</span><span class="diagram-hint">点击任意模块查看细节</span></div>
-          <div class="diagram-scroll">
-            <svg class="pipeline-diagram" viewBox="0 0 1000 455" role="group" aria-label="项目处理流程系统框图">
-              <defs>
-                <marker id="diagram-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="currentColor"/></marker>
-              </defs>
-              <g class="diagram-edges">
-                <path id="edge-a-b" class="flow-edge" d="M200 202 C220 202 220 88 240 88" marker-end="url(#diagram-arrow)"/>
-                <path id="edge-a-game" class="flow-edge alt" d="M200 242 C226 242 214 366 240 366" marker-end="url(#diagram-arrow)"/>
-                <path id="edge-a-pitch" class="flow-edge aux" d="M111 158 V14 H624 V28" marker-end="url(#diagram-arrow)"/>
-                <path id="edge-b-build" class="flow-edge" d="M358 148 V246 H570 V306" marker-end="url(#diagram-arrow)"/>
-                <path id="edge-c-build" class="flow-edge" d="M660 148 V306" marker-end="url(#diagram-arrow)"/>
-                <path id="edge-game-build" class="flow-edge" d="M476 366 H506" marker-end="url(#diagram-arrow)"/>
-                <path id="edge-build-export" class="flow-edge" d="M742 366 C772 366 766 242 796 242" marker-end="url(#diagram-arrow)"/>
-              </g>
-              <g class="diagram-edge-labels" aria-hidden="true">
-                <text x="237" y="142" text-anchor="end">16 kHz</text>
-                <text x="237" y="314" text-anchor="end">44.1 kHz</text>
-                <text x="330" y="10">16 kHz 音频</text>
-                <text x="384" y="238">拼音 tokens</text>
-                <text x="672" y="230">F0 曲线</text>
-                <text x="491" y="358" text-anchor="middle">音符</text>
-                <text x="753" y="350">IR</text>
-              </g>
-            <g class="diagram-node active" data-node="input" tabindex="0" role="button" aria-label="输入与解码">
-              <rect x="22" y="158" width="178" height="126" rx="16"/>
-              <text class="node-num" x="40" y="180">01 · INPUT</text>
-              <text class="node-title" x="40" y="207">输入与解码</text>
-              <text class="node-sub" x="40" y="230">录音 / 上传 / TTS</text>
-              <text class="node-sub" x="40" y="249">16 kHz · 44.1 kHz</text>
-            </g>
-            <g class="diagram-node" data-node="asr" tabindex="0" role="button" aria-label="拼音识别与参考文本">
-              <rect x="240" y="28" width="236" height="120" rx="16"/>
-              <text class="node-num" x="258" y="50">02 · PINYIN</text>
-              <text class="node-title" x="258" y="77">拼音识别</text>
-              <text class="node-sub" x="258" y="99">PinyinASR INT8 + refine</text>
-              <text class="node-sub" x="258" y="117">参考文本对齐与修正</text>
-            </g>
-            <g class="diagram-node" data-node="pitch" tabindex="0" role="button" aria-label="混合音高提取">
-              <rect x="506" y="28" width="236" height="120" rx="16"/>
-              <text class="node-num" x="524" y="50">03 · PITCH</text>
-              <text class="node-title" x="524" y="77">音高提取</text>
-              <text class="node-sub" x="524" y="99">RMVPE + SwiftF0 融合</text>
-              <text class="node-sub" x="524" y="117">Hampel 清理 · 5 tick</text>
-            </g>
-            <g class="diagram-node" data-node="game" tabindex="0" role="button" aria-label="GAME 音符提取">
-              <rect x="240" y="306" width="236" height="120" rx="16"/>
-              <text class="node-num" x="258" y="328">04 · NOTES</text>
-              <text class="node-title" x="258" y="355">GAME 音符提取</text>
-              <text class="node-sub" x="258" y="377">encoder / segmenter</text>
-              <text class="node-sub" x="258" y="395">estimator · INT8 DQ</text>
-            </g>
-            <g class="diagram-node" data-node="build" tabindex="0" role="button" aria-label="对齐与构建">
-              <rect x="506" y="306" width="236" height="120" rx="16"/>
-              <text class="node-num" x="524" y="328">05 · BUILD</text>
-              <text class="node-title" x="524" y="355">对齐与构建</text>
-              <text class="node-sub" x="524" y="377">DP 拼音对齐 · 连音</text>
-              <text class="node-sub" x="524" y="395">IR / 音高曲线 / 升降调</text>
-            </g>
-            <g class="diagram-node" data-node="export" tabindex="0" role="button" aria-label="多格式工程导出">
-              <rect x="796" y="158" width="182" height="126" rx="16"/>
-              <text class="node-num" x="814" y="180">06 · EXPORT</text>
-              <text class="node-title" x="814" y="207">工程导出</text>
-              <text class="node-sub" x="814" y="230">OpenUtau · X Studio</text>
-              <text class="node-sub" x="814" y="249">SynthV 2 · UData</text>
-            </g>
-            </svg>
-          </div>
-          <div id="info-node-detail" class="node-detail" aria-live="polite"></div>
+      <div class="info-tabs" role="tablist" aria-label="帮助内容分类">
+        <button class="info-tab active" type="button" role="tab" id="info-tab-flow" aria-selected="true" aria-controls="info-panel-flow" tabindex="0" data-info-tab="flow"><span class="info-tab-num">01</span>工作流程</button>
+        <button class="info-tab" type="button" role="tab" id="info-tab-install" aria-selected="false" aria-controls="info-panel-install" tabindex="-1" data-info-tab="install"><span class="info-tab-num">02</span>安装为本地应用</button>
+        <button class="info-tab" type="button" role="tab" id="info-tab-licenses" aria-selected="false" aria-controls="info-panel-licenses" tabindex="-1" data-info-tab="licenses"><span class="info-tab-num">03</span>参考与许可证</button>
+      </div>
+      <div id="info-modal-body" class="info-modal-body">
+        <div class="info-tab-panel active" id="info-panel-flow" role="tabpanel" aria-labelledby="info-tab-flow" data-info-panel="flow">
+            <p class="info-intro">从一段中文音声到可直接打开的歌声合成工程，整条流水线都在浏览器本地完成。点击框图中的任意模块查看说明，流动的虚线表示数据流向。</p>
+            <div class="diagram-shell">
+              <div class="diagram-topline"><span>交互式流水线</span><span class="diagram-hint">点击任意模块查看细节</span></div>
+              <div class="diagram-scroll">
+                <svg class="pipeline-diagram" viewBox="0 0 1000 455" role="group" aria-label="项目处理流程系统框图">
+                  <defs>
+                    <marker id="diagram-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="currentColor"/></marker>
+                  </defs>
+                  <g class="diagram-edges">
+                    <path id="edge-a-b" class="flow-edge" d="M200 202 C220 202 220 88 240 88" marker-end="url(#diagram-arrow)"/>
+                    <path id="edge-a-game" class="flow-edge alt" d="M200 242 C226 242 214 366 240 366" marker-end="url(#diagram-arrow)"/>
+                    <path id="edge-a-pitch" class="flow-edge aux" d="M111 158 V14 H624 V28" marker-end="url(#diagram-arrow)"/>
+                    <path id="edge-b-build" class="flow-edge" d="M358 148 V246 H570 V306" marker-end="url(#diagram-arrow)"/>
+                    <path id="edge-c-build" class="flow-edge" d="M660 148 V306" marker-end="url(#diagram-arrow)"/>
+                    <path id="edge-game-build" class="flow-edge" d="M476 366 H506" marker-end="url(#diagram-arrow)"/>
+                    <path id="edge-build-export" class="flow-edge" d="M742 366 C772 366 766 242 796 242" marker-end="url(#diagram-arrow)"/>
+                  </g>
+                  <g class="diagram-edge-labels" aria-hidden="true">
+                    <text x="237" y="142" text-anchor="end">16 kHz</text>
+                    <text x="237" y="314" text-anchor="end">44.1 kHz</text>
+                    <text x="330" y="10">16 kHz 音频</text>
+                    <text x="384" y="238">拼音 tokens</text>
+                    <text x="672" y="230">F0 曲线</text>
+                    <text x="491" y="358" text-anchor="middle">音符</text>
+                    <text x="753" y="350">IR</text>
+                  </g>
+                <g class="diagram-node active" data-node="input" tabindex="0" role="button" aria-label="输入与解码">
+                  <rect x="22" y="158" width="178" height="126" rx="16"/>
+                  <text class="node-num" x="40" y="180">01 · INPUT</text>
+                  <text class="node-title" x="40" y="207">输入与解码</text>
+                  <text class="node-sub" x="40" y="230">录音 / 上传 / TTS</text>
+                  <text class="node-sub" x="40" y="249">16 kHz · 44.1 kHz</text>
+                </g>
+                <g class="diagram-node" data-node="asr" tabindex="0" role="button" aria-label="拼音识别与参考文本">
+                  <rect x="240" y="28" width="236" height="120" rx="16"/>
+                  <text class="node-num" x="258" y="50">02 · PINYIN</text>
+                  <text class="node-title" x="258" y="77">拼音识别</text>
+                  <text class="node-sub" x="258" y="99">PinyinASR INT8 + refine</text>
+                  <text class="node-sub" x="258" y="117">参考文本对齐与修正</text>
+                </g>
+                <g class="diagram-node" data-node="pitch" tabindex="0" role="button" aria-label="混合音高提取">
+                  <rect x="506" y="28" width="236" height="120" rx="16"/>
+                  <text class="node-num" x="524" y="50">03 · PITCH</text>
+                  <text class="node-title" x="524" y="77">音高提取</text>
+                  <text class="node-sub" x="524" y="99">RMVPE + SwiftF0 融合</text>
+                  <text class="node-sub" x="524" y="117">Hampel 清理 · 5 tick</text>
+                </g>
+                <g class="diagram-node" data-node="game" tabindex="0" role="button" aria-label="GAME 音符提取">
+                  <rect x="240" y="306" width="236" height="120" rx="16"/>
+                  <text class="node-num" x="258" y="328">04 · NOTES</text>
+                  <text class="node-title" x="258" y="355">GAME 音符提取</text>
+                  <text class="node-sub" x="258" y="377">encoder / segmenter</text>
+                  <text class="node-sub" x="258" y="395">estimator · INT8 DQ</text>
+                </g>
+                <g class="diagram-node" data-node="build" tabindex="0" role="button" aria-label="对齐与构建">
+                  <rect x="506" y="306" width="236" height="120" rx="16"/>
+                  <text class="node-num" x="524" y="328">05 · BUILD</text>
+                  <text class="node-title" x="524" y="355">对齐与构建</text>
+                  <text class="node-sub" x="524" y="377">DP 拼音对齐 · 连音</text>
+                  <text class="node-sub" x="524" y="395">IR / 音高曲线 / 升降调</text>
+                </g>
+                <g class="diagram-node" data-node="export" tabindex="0" role="button" aria-label="多格式工程导出">
+                  <rect x="796" y="158" width="182" height="126" rx="16"/>
+                  <text class="node-num" x="814" y="180">06 · EXPORT</text>
+                  <text class="node-title" x="814" y="207">工程导出</text>
+                  <text class="node-sub" x="814" y="230">OpenUtau · X Studio</text>
+                  <text class="node-sub" x="814" y="249">SynthV 2 · UData</text>
+                </g>
+                </svg>
+              </div>
+              <div id="info-node-detail" class="node-detail" aria-live="polite"></div>
+            </div>
         </div>
-        <section class="info-section" aria-labelledby="info-refs-title">
-          <div class="info-section-head">
-            <h3 id="info-refs-title">参考项目与许可证</h3>
-            <span class="license-summary">LGPL-3.0-or-later · Apache-2.0 · MIT</span>
-          </div>
-          <div class="license-grid">
-          <article class="license-card">
-            <div class="license-card-head"><a href="https://github.com/Xiantaidu/PinyinASR" target="_blank" rel="noreferrer">PinyinASR</a><span class="license-badge apache">Apache-2.0</span></div>
-            <p>无调拼音 CTC 识别模型（量化权重 <a href="https://huggingface.co/NewComer00/PinyinASR-quant" target="_blank" rel="noreferrer">NewComer00/PinyinASR-quant</a>，运行时按右上角 HF 镜像三态开关下载并校验 SHA-256）。</p>
-            <a class="license-link" href="./licenses/PinyinASR-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
-          </article>
-          <article class="license-card">
-            <div class="license-card-head"><a href="https://github.com/openvpi/GAME" target="_blank" rel="noreferrer">GAME</a><span class="license-badge mit">MIT</span></div>
-            <p>Generative Adaptive MIDI Extractor：v1.0.3 small ONNX 经 INT8 per-channel DQ 量化（<a href="https://huggingface.co/NewComer00/GAME-quant" target="_blank" rel="noreferrer">NewComer00/GAME-quant</a>，encoder / segmenter / estimator 共 14.85 MB，运行时从 Hugging Face / hf-mirror 下载并缓存）与 Slicer 静音切段算法（浏览器端前端推理）。</p>
-            <a class="license-link" href="./licenses/GAME-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
-          </article>
-          <article class="license-card">
-            <div class="license-card-head"><a href="https://github.com/lj1995/VoiceConversionWebUI" target="_blank" rel="noreferrer">RMVPE</a><span class="license-badge mit">MIT</span></div>
-            <p>音高提取分支（量化模型 <a href="https://huggingface.co/NewComer00/rmvpe-quant" target="_blank" rel="noreferrer">NewComer00/rmvpe-quant</a>，W4/W8 9 MB，运行时从 Hugging Face / hf-mirror 下载并缓存）。</p>
-            <a class="license-link" href="./licenses/RMVPE-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
-          </article>
-          <article class="license-card">
-            <div class="license-card-head"><a href="https://github.com/lars76/swift-f0" target="_blank" rel="noreferrer">SwiftF0</a><span class="license-badge mit">MIT</span></div>
-            <p>轻量 F0 估计分支（390 KB ONNX，运行时优先从 jsDelivr 下载并缓存，失败回退 GitHub Raw），与 RMVPE 融合生成目标音高曲线。</p>
-            <a class="license-link" href="./licenses/SwiftF0-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
-          </article>
-          <article class="license-card">
-            <div class="license-card-head"><a href="https://github.com/NewComer00/expressive" target="_blank" rel="noreferrer">expressive-web</a><span class="license-badge mit">MIT</span></div>
-            <p>RMVPE mel/decode、SwiftF0 前处理与时间戳、混合音高融合的 Rust/WASM 核心（<code>wasm/</code>）。</p>
-            <a class="license-link" href="./licenses/expressive-web-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
-          </article>
-          <article class="license-card">
-            <div class="license-card-head"><a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noreferrer">ONNX Runtime Web</a><span class="license-badge mit">MIT</span></div>
-            <p>浏览器端 WASM 推理运行时（1.31.1，<code>ort/</code>），执行 PinyinASR、GAME、RMVPE 与 SwiftF0 ONNX 模型。</p>
-            <a class="license-link" href="./licenses/ONNXRuntime-MIT.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
-          </article>
-          <article class="license-card">
-            <div class="license-card-head"><a href="https://github.com/mozillazg/pinyin-data" target="_blank" rel="noreferrer">pinyin-data</a><span class="license-badge mit">MIT</span></div>
-            <p>汉字→无调拼音多音字词典（生成 <code>pinyin_dict.js</code>），用于参考文本对齐与拼音修正。</p>
-            <a class="license-link" href="./licenses/pinyin-data-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
-          </article>
-          <article class="license-card">
-            <div class="license-card-head"><a href="https://github.com/rany2/edge-tts" target="_blank" rel="noreferrer">edge-tts</a><span class="license-badge lgpl">LGPLv3</span></div>
-            <p>浏览器端 Edge TTS WebSocket 协议与 <code>Sec-MS-GEC</code> 生成逻辑移植来源；仅在线 TTS 合成时使用。</p>
-            <a class="license-link" href="./licenses/edge-tts-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
-          </article>
-          <article class="license-card">
-            <div class="license-card-head"><a href="https://github.com/SoulMelody/LibreSVIP" target="_blank" rel="noreferrer">LibreSVIP</a><span class="license-badge mit">MIT</span></div>
-            <p>X Studio 3 <code>.svip3</code> protobuf、OpenUtau <code>.ustx</code>、UtaFormatix Data 与 Synthesizer V Studio 2 <code>.svp</code> 格式参考。</p>
-            <a class="license-link" href="./licenses/LibreSVIP-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
-          </article>
-          <article class="license-card">
-            <div class="license-card-head"><a href="https://github.com/sdercolin/utaformatix3" target="_blank" rel="noreferrer">UtaFormatix3</a><span class="license-badge apache">Apache-2.0</span></div>
-            <p>UtaFormatix Data（<code>.ufdata</code>）JSON 结构、绝对音高曲线语义、OpenUtau USTX 约定参考。</p>
-            <a class="license-link" href="./licenses/UtaFormatix3-LICENSE.md" target="_blank" rel="noreferrer">许可证文本 ↗</a>
-          </article>
-          <article class="license-card">
-            <div class="license-card-head"><a href="https://github.com/openutau/OpenUtau" target="_blank" rel="noreferrer">OpenUtau</a><span class="license-badge mit">MIT</span></div>
-            <p>USTX 0.6 字段、拼音歌词约定、<code>snap_first</code> 连音吸附与 <code>pitd</code> 音高曲线行为参考。</p>
-            <a class="license-link" href="./licenses/OpenUtau-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
-          </article>
-          </div>
-          <p class="info-footnote">本项目代码采用 GNU LGPL v3.0 或更高版本（LGPL-3.0-or-later，Copyright © 2025 NewComer00），完整许可证文本见仓库 <code>LICENSE</code>；第三方组件保留各自许可，归属见 <code>THIRD_PARTY.md</code> 与 <code>licenses/</code>。Synthesizer V Studio 2 仅作为工程格式与兼容性参考，不包含其代码或声库。</p>
-        </section>
+        <div class="info-tab-panel" id="info-panel-install" role="tabpanel" aria-labelledby="info-tab-install" data-info-panel="install" hidden>
+            <section class="info-section edge-case-section" id="edge-install-help" tabindex="-1" aria-labelledby="edge-install-title">
+              <div class="info-section-head">
+                <h3 id="edge-install-title">示例一：Windows 系统 Edge 浏览器</h3>
+              </div>
+              <p class="edge-case-intro">在 Windows 的 Microsoft Edge 中，可以把本页安装为独立窗口运行的本地应用。下面三幅图用网页重绘了安装过程中的关键界面（不同 Edge 版本的按钮措辞或位置可能略有差异）。</p>
+              <div class="edge-case-grid">
+                <article class="edge-case-card">
+                  <svg class="edge-case-art" viewBox="0 0 420 300" role="img" aria-labelledby="edge-fig1-title">
+                    <title id="edge-fig1-title">示意图一：在 Microsoft Edge 浏览器中点击地址栏内右侧带加号的安装应用图标并确认安装</title>
+                    <rect x="6" y="6" width="408" height="288" rx="14" fill="#181a1f" stroke="#41444e"/>
+                    <path d="M20 6h380a14 14 0 0 1 14 14v26H6V20A14 14 0 0 1 20 6Z" fill="#282b34"/>
+                    <rect x="18" y="12" width="164" height="26" rx="8" fill="#181a1f"/>
+                    <rect x="26" y="19" width="12" height="12" rx="3" fill="#6d5dfc"/>
+                    <path d="M29 25c.6-2.5 1.2-3.2 1.7-3.2s.7 4 1.4 4 1-5.5 1.9-5.5 1 4.4 1.7 4.4 1-1.2 1.5-1.2" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/>
+                    <text x="44" y="28" fill="#e7e9ef" font-size="8.5">虚拟歌姬中文调教小助手</text>
+                    <text x="364" y="27" fill="#9da1ad" font-size="9">—</text>
+                    <text x="378" y="27" fill="#9da1ad" font-size="8">□</text>
+                    <text x="392" y="27" fill="#9da1ad" font-size="9">×</text>
+                    <rect x="14" y="52" width="392" height="26" rx="13" fill="#13151a" stroke="#3c404b"/>
+                    <rect x="25" y="61" width="9" height="7" rx="1.5" fill="none" stroke="#aeb3c1" stroke-width="1"/>
+                    <path d="M27 61v-2a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="#aeb3c1" stroke-width="1"/>
+                    <text x="41" y="68.5" fill="#c6cad4" font-size="8.2">https://newcomer00.github.io/vocal-project-web/</text>
+                    <!-- 地址栏内右侧图标：缩放、安装应用（带 + 号的小方格，对应实际图标）、集锦、收藏夹 -->
+                    <circle cx="304" cy="64" r="5" fill="none" stroke="#c3c7d2" stroke-width="1.1"/>
+                    <path d="M301.5 64h5" fill="none" stroke="#c3c7d2" stroke-width="1.1" stroke-linecap="round"/>
+                    <path d="m307.8 67.8 3.2 3.2" fill="none" stroke="#c3c7d2" stroke-width="1.2" stroke-linecap="round"/>
+                    <circle cx="334" cy="65" r="12" fill="#3a3d46"/>
+                    <circle cx="334" cy="65" r="15" fill="none" stroke="#fbbf24" stroke-width="1.3" stroke-dasharray="3 2.5"/>
+                    <rect x="327" y="59" width="13" height="13" rx="2.4" fill="none" stroke="#f0f2f7" stroke-width="1.3"/>
+                    <path d="M333.5 59v13M333.5 65.5h6.5" fill="none" stroke="#f0f2f7" stroke-width="1.2" stroke-linecap="round"/>
+                    <path d="M344.5 55v6.5M341.2 58.2h6.5" fill="none" stroke="#f6f7fb" stroke-width="1.4" stroke-linecap="round"/>
+                    <rect x="356" y="58" width="10" height="14" rx="2" fill="none" stroke="#c3c7d2" stroke-width="1.1"/>
+                    <path d="M359 62h4.5M359 65h4.5M359 68h3" fill="none" stroke="#c3c7d2" stroke-width="1" stroke-linecap="round"/>
+                    <path d="M386 58l1.9 4.2 4.1.8-3.1 2.4 1.1 4.6-4-2.2-4 2.2 1.1-4.6-3.1-2.4 4.1-.8Z" fill="none" stroke="#c3c7d2" stroke-width="1.1" stroke-linejoin="round"/>
+                    <circle cx="352" cy="51" r="8.5" fill="#fbbf24"/>
+                    <text x="352" y="54.5" text-anchor="middle" fill="#241a00" font-size="10" font-weight="700">1</text>
+
+                    <text x="24" y="106" fill="#f1f2f6" font-size="11" font-weight="700">虚拟歌姬中文调教小助手</text>
+                    <rect x="24" y="116" width="128" height="6" rx="3" fill="#3d4250"/>
+                    <rect x="24" y="132" width="142" height="58" rx="8" fill="#20232b" stroke="#30343e"/>
+                    <path d="M34 168c8-5 14 2 22-4s14 5 22 0 14-3 22 1 16-3 24-4 14 4 26-1" fill="none" stroke="#ff78c6" stroke-width="1.4" stroke-linecap="round" opacity=".75"/>
+                    <path d="M34 158c9 1 16-5 24-2s13 7 22 1 17-2 24 2 17-2 26-4 12 0 18 1" fill="none" stroke="#9d8bff" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>
+                    <rect x="24" y="200" width="142" height="50" rx="8" fill="#20232b" stroke="#30343e"/>
+                    <rect x="34" y="211" width="62" height="7" rx="3.5" fill="#464c5d"/>
+                    <rect x="34" y="226" width="106" height="5" rx="2.5" fill="#313642"/>
+                    <rect x="24" y="262" width="142" height="20" rx="6" fill="#20232b" stroke="#30343e"/>
+
+                    <rect x="194" y="98" width="216" height="170" rx="12" fill="#000" opacity=".24"/>
+                    <rect x="190" y="92" width="216" height="170" rx="12" fill="#2c2f38" stroke="#5a5f6d"/>
+                    <rect x="204" y="104" width="26" height="26" rx="6" fill="#6d5dfc"/>
+                    <path d="M210 119c1.5-4.7 2.7-6.3 3.7-6.3s1.3 5.2 2.5 5.2 1.6-7.8 3.2-7.8 1.8 8.4 3.3 8.4 1.4-3.4 2.6-3.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+                    <text x="238" y="115" fill="#f5f6fa" font-size="9" font-weight="700">安装 虚拟歌姬中文调教小助手</text>
+                    <text x="238" y="129" fill="#b8bcc8" font-size="7.4">应用 · 发布者：newcomer00.github.io</text>
+                    <circle cx="208" cy="147" r="1.5" fill="#b8bcc8"/>
+                    <text x="214" y="150" fill="#d7dae3" font-size="7.8">在便于专注的独立窗口中打开</text>
+                    <circle cx="208" cy="161" r="1.5" fill="#b8bcc8"/>
+                    <text x="214" y="164" fill="#d7dae3" font-size="7.8">固定到任务栏</text>
+                    <circle cx="208" cy="175" r="1.5" fill="#b8bcc8"/>
+                    <text x="214" y="178" fill="#d7dae3" font-size="7.8">跨多个设备同步</text>
+                    <rect x="204" y="218" width="94" height="26" rx="6" fill="#6c5ce7"/>
+                    <text x="251" y="235" text-anchor="middle" fill="#fff" font-size="9" font-weight="700">安装</text>
+                    <rect x="304" y="218" width="88" height="26" rx="6" fill="#414653"/>
+                    <text x="348" y="235" text-anchor="middle" fill="#eceef4" font-size="8.4">以后再说</text>
+                    <circle cx="295" cy="216" r="8.5" fill="#fbbf24"/>
+                    <text x="295" y="219.5" text-anchor="middle" fill="#241a00" font-size="10" font-weight="700">2</text>
+                  </svg>
+                  <div class="edge-case-caption">
+                    <div class="edge-case-kicker"><span class="edge-case-step">01</span>在 Edge 中点击安装</div>
+                    <p>点击<b>地址栏内右侧</b>的“安装应用”图标（<b>带 + 号的小方格</b>）<b>①</b>；也可以打开右上角“…”菜单 › 应用 › 将此站点作为应用安装。确认应用名称与发布者后，在弹窗中点击“安装” <b>②</b>。</p>
+                  </div>
+                </article>
+
+                <article class="edge-case-card">
+                  <svg class="edge-case-art" viewBox="0 0 420 300" role="img" aria-labelledby="edge-fig2-title">
+                    <title id="edge-fig2-title">示意图二：已安装应用窗口，选择固定到任务栏或开始屏幕并允许</title>
+                    <rect x="6" y="6" width="408" height="288" rx="14" fill="#17191f" stroke="#41444e"/>
+                    <path d="M20 6h380a14 14 0 0 1 14 14v21H6V20A14 14 0 0 1 20 6Z" fill="#5b4bd5"/>
+                    <rect x="18" y="13" width="16" height="16" rx="4" fill="#7b6cf4"/>
+                    <path d="M22 22c.8-2.8 1.4-3.8 2-3.8s.8 3.2 1.5 3.2 1-4.8 2-4.8 1 5.1 2 5.1 1-2.1 1.6-2.1" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/>
+                    <text x="40" y="25" fill="#fff" font-size="8.5">虚拟歌姬中文调教小助手</text>
+                    <text x="364" y="25" fill="#e4e1ff" font-size="9">—</text>
+                    <text x="378" y="25" fill="#e4e1ff" font-size="8">□</text>
+                    <text x="392" y="25" fill="#e4e1ff" font-size="9">×</text>
+
+                    <rect x="18" y="56" width="142" height="54" rx="8" fill="#1d2028" stroke="#343844"/>
+                    <text x="28" y="72" fill="#a7acba" font-size="8" font-weight="600">预览</text>
+                    <path d="M28 94c7-4 12 2 19-2s12 4 19 0 12-2 19 1 15-3 21-3" fill="none" stroke="#ff78c6" stroke-width="1.2" stroke-linecap="round" opacity=".55"/>
+                    <rect x="18" y="118" width="142" height="48" rx="8" fill="#1d2028" stroke="#343844"/>
+                    <text x="28" y="134" fill="#a7acba" font-size="8" font-weight="600">结果与导出</text>
+                    <rect x="28" y="144" width="92" height="5" rx="2.5" fill="#353b48"/>
+                    <rect x="18" y="174" width="142" height="80" rx="8" fill="#1b1e25" stroke="#343844"/>
+                    <text x="28" y="190" fill="#a7acba" font-size="8" font-weight="600">日志</text>
+                    <rect x="28" y="200" width="112" height="4" rx="2" fill="#303542"/>
+                    <rect x="28" y="210" width="90" height="4" rx="2" fill="#303542"/>
+                    <rect x="28" y="220" width="102" height="4" rx="2" fill="#303542"/>
+                    <rect x="28" y="230" width="76" height="4" rx="2" fill="#303542"/>
+                    <rect x="18" y="262" width="76" height="18" rx="5" fill="#2a2e39" stroke="#3d4250"/>
+
+                    <rect x="180" y="52" width="226" height="238" rx="14" fill="#000" opacity=".26"/>
+                    <rect x="176" y="46" width="226" height="238" rx="14" fill="#2b2e37" stroke="#626776"/>
+                    <text x="384" y="61" fill="#b9bdc9" font-size="10">×</text>
+                    <rect x="190" y="58" width="28" height="28" rx="7" fill="#6d5dfc"/>
+                    <path d="M197 74c1.6-5 2.9-6.8 4-6.8s1.4 5.6 2.7 5.6 1.7-8.4 3.4-8.4 1.9 9 3.5 9 1.5-3.6 2.8-3.6" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
+                    <text x="226" y="73" fill="#f5f6fa" font-size="10.5" font-weight="700">已安装应用</text>
+                    <text x="226" y="87" fill="#b8bcc8" font-size="7.4">发布者：newcomer00.github.io</text>
+                    <text x="190" y="106" fill="#e0e3ec" font-size="7.7">虚拟歌姬中文调教小助手 已作为应用</text>
+                    <text x="190" y="118" fill="#e0e3ec" font-size="7.7">安装在你的设备上，并将在自己的窗口中</text>
+                    <text x="190" y="130" fill="#e0e3ec" font-size="7.7">安全运行。从“开始”菜单、任务栏或桌面</text>
+                    <text x="190" y="142" fill="#e0e3ec" font-size="7.7">启动它。</text>
+                    <line x1="190" y1="152" x2="388" y2="152" stroke="#464a56"/>
+                    <text x="190" y="166" fill="#f1f2f7" font-size="8.5" font-weight="700">允许此应用</text>
+                    <rect x="186" y="170" width="194" height="35" rx="7" fill="none" stroke="#fbbf24" stroke-width="1.1" stroke-dasharray="3 2.5"/>
+                    <circle cx="200" cy="180" r="5.2" fill="#6c5ce7"/>
+                    <path d="m197.3 180 1.8 1.9 3.2-3.5" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <text x="211" y="182.5" fill="#e6e8f0" font-size="7.7">固定到任务栏</text>
+                    <circle cx="200" cy="196" r="5.2" fill="#6c5ce7"/>
+                    <path d="m197.3 196 1.8 1.9 3.2-3.5" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <text x="211" y="198.5" fill="#e6e8f0" font-size="7.7">固定到“开始”屏幕</text>
+                    <circle cx="200" cy="212" r="5.2" fill="#22252c" stroke="#8b90a0"/>
+                    <text x="211" y="214.5" fill="#e6e8f0" font-size="7.7">创建桌面快捷方式</text>
+                    <circle cx="200" cy="228" r="5.2" fill="#22252c" stroke="#8b90a0"/>
+                    <text x="211" y="230.5" fill="#e6e8f0" font-size="7.7">在设备登录时自动启动</text>
+                    <rect x="190" y="248" width="98" height="26" rx="6" fill="#e9ebf2"/>
+                    <text x="239" y="265" text-anchor="middle" fill="#20222a" font-size="8.7" font-weight="700">允许</text>
+                    <rect x="300" y="248" width="88" height="26" rx="6" fill="#3c404b"/>
+                    <text x="344" y="265" text-anchor="middle" fill="#e6e8ef" font-size="8.2">不允许</text>
+                    <circle cx="390" cy="176" r="8.5" fill="#fbbf24"/>
+                    <text x="390" y="179.5" text-anchor="middle" fill="#241a00" font-size="10" font-weight="700">1</text>
+                    <circle cx="294" cy="246" r="8.5" fill="#fbbf24"/>
+                    <text x="294" y="249.5" text-anchor="middle" fill="#241a00" font-size="10" font-weight="700">2</text>
+                  </svg>
+                  <div class="edge-case-caption">
+                    <div class="edge-case-kicker"><span class="edge-case-step">02</span>确认固定方式并允许</div>
+                    <p>安装完成后，在“已安装应用”提示中按需勾选“固定到任务栏”或“固定到‘开始’屏幕” <b>①</b>，再点击“允许” <b>②</b>。之后也可在开始菜单中随时找到它。</p>
+                  </div>
+                </article>
+
+                <article class="edge-case-card">
+                  <svg class="edge-case-art" viewBox="0 0 420 300" role="img" aria-labelledby="edge-fig3-title">
+                    <title id="edge-fig3-title">示意图三：在 Windows 开始菜单或任务栏找到并启动已安装应用</title>
+                    <defs>
+                      <clipPath id="edge-fig3-clip"><rect x="6" y="6" width="408" height="288" rx="14"/></clipPath>
+                    </defs>
+                    <g clip-path="url(#edge-fig3-clip)">
+                      <rect x="6" y="6" width="408" height="288" fill="#101827"/>
+                      <path d="M220 6c80 52 76 136 194 154V6Z" fill="#1d2b57" opacity=".72"/>
+                      <path d="M255 294c34-110 92-118 159-180v180Z" fill="#27366c" opacity=".46"/>
+                      <path d="M6 190c64 20 122 15 180 68" fill="none" stroke="#314782" stroke-width="1.4" opacity=".5"/>
+
+                      <g opacity=".34">
+                        <rect x="314" y="90" width="44" height="44" rx="11" fill="#6d5dfc"/>
+                        <path d="M324 113c2.5-8 4.4-11 6.4-11s2.3 9 4.5 9 2.8-13.8 5.7-13.8 3 14.4 5.6 14.4 2.4-5.8 4.4-5.8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+                        <text x="336" y="152" text-anchor="middle" fill="#dbe4ff" font-size="7.5">独立窗口运行</text>
+                        <text x="336" y="163" text-anchor="middle" fill="#c4d0f0" font-size="6.8">首次加载后可离线使用</text>
+                      </g>
+
+                      <rect x="18" y="46" width="246" height="214" rx="14" fill="#000" opacity=".26"/>
+                      <rect x="14" y="40" width="246" height="216" rx="14" fill="#262932" stroke="#4d5262"/>
+                      <rect x="28" y="52" width="198" height="26" rx="13" fill="#1a1c22" stroke="#404552"/>
+                      <circle cx="38" cy="63" r="3.2" fill="none" stroke="#b7bcc9" stroke-width="1.1"/>
+                      <path d="m40.4 65.4 2.2 2.2" stroke="#b7bcc9" stroke-width="1.1" stroke-linecap="round"/>
+                      <text x="47" y="68.5" fill="#b8bdc9" font-size="8">搜索应用、设置和文档</text>
+                      <circle cx="242" cy="65" r="8" fill="#555c6e"/>
+                      <circle cx="242" cy="62.5" r="2.5" fill="#c7cbd7"/>
+                      <path d="M237.5 70c1.2-2.6 2.8-3.7 4.5-3.7s3.3 1.1 4.5 3.7" fill="#c7cbd7"/>
+                      <text x="28" y="98" fill="#e9ebf1" font-size="8.5" font-weight="700">已固定</text>
+
+                      <rect x="26" y="106" width="104" height="66" rx="9" fill="#343949" stroke="#fbbf24" stroke-width="1.3"/>
+                      <rect x="62" y="114" width="30" height="30" rx="7" fill="#6d5dfc"/>
+                      <path d="M70 131c1.7-5.4 3-7.2 4.2-7.2s1.5 5.9 2.9 5.9 1.8-9 3.6-9 2 9.6 3.7 9.6 1.6-3.8 3-3.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+                      <text x="78" y="155" text-anchor="middle" fill="#f1f3f8" font-size="7.4" font-weight="600">虚拟歌姬</text>
+                      <text x="78" y="164.5" text-anchor="middle" fill="#dfe2ec" font-size="6.6">中文调教小助手</text>
+
+                      <rect x="140" y="110" width="28" height="28" rx="7" fill="#1e3a5f"/>
+                      <circle cx="154" cy="124" r="7" fill="none" stroke="#7fd1ff" stroke-width="2"/>
+                      <path d="M149 127c3-1 5-4 6-7" fill="none" stroke="#7fd1ff" stroke-width="1.4" stroke-linecap="round"/>
+                      <rect x="174" y="110" width="28" height="28" rx="7" fill="#4b3f1f"/>
+                      <path d="M181 118h14l-2 12h-10Z" fill="#f6cc6a" opacity=".9"/>
+                      <rect x="208" y="110" width="28" height="28" rx="7" fill="#3f2a4f"/>
+                      <circle cx="222" cy="124" r="6" fill="none" stroke="#dcb6ff" stroke-width="1.8"/>
+                      <rect x="140" y="146" width="28" height="28" rx="7" fill="#1f3d35"/>
+                      <path d="M148 160h12m-6-6v12" stroke="#8de3c2" stroke-width="1.8" stroke-linecap="round"/>
+                      <rect x="174" y="146" width="28" height="28" rx="7" fill="#3d2830"/>
+                      <path d="M181 154h14v12h-14Z" fill="none" stroke="#f2a3b8" stroke-width="1.5"/>
+                      <rect x="208" y="146" width="28" height="28" rx="7" fill="#263143"/>
+                      <circle cx="222" cy="157" r="3" fill="none" stroke="#a9c7f5" stroke-width="1.4"/>
+                      <path d="M216 167c2-4 4-5 6-5s4 1 6 5" fill="none" stroke="#a9c7f5" stroke-width="1.4" stroke-linecap="round"/>
+
+                      <text x="28" y="190" fill="#aeb3c1" font-size="7.5" font-weight="600">推荐的项目</text>
+                      <rect x="28" y="198" width="214" height="20" rx="5" fill="#1c1f26"/>
+                      <rect x="35" y="203" width="10" height="10" rx="2" fill="#6d5dfc"/>
+                      <text x="52" y="211.5" fill="#cfd3de" font-size="7.2">虚拟歌姬中文调教小助手</text>
+                      <rect x="28" y="223" width="214" height="20" rx="5" fill="#1c1f26"/>
+                      <rect x="35" y="228" width="10" height="10" rx="2" fill="#4b5468"/>
+                      <rect x="52" y="231" width="108" height="5" rx="2.5" fill="#555c6b"/>
+
+                      <rect x="6" y="266" width="408" height="28" fill="#15171c"/>
+                      <line x1="6" y1="266" x2="414" y2="266" stroke="#30333d"/>
+                      <rect x="107" y="274" width="10" height="10" rx="1.5" fill="#d6d9e4"/>
+                      <rect x="118" y="274" width="10" height="10" rx="1.5" fill="#d6d9e4"/>
+                      <rect x="107" y="285" width="10" height="6" rx="1.5" fill="#d6d9e4"/>
+                      <rect x="118" y="285" width="10" height="6" rx="1.5" fill="#d6d9e4"/>
+                      <circle cx="144" cy="282" r="6" fill="none" stroke="#aeb3c1" stroke-width="1.5"/>
+                      <path d="m148.5 286.5 3.5 3.5" stroke="#aeb3c1" stroke-width="1.5" stroke-linecap="round"/>
+                      <circle cx="170" cy="282" r="7" fill="none" stroke="#72b8ff" stroke-width="1.7"/>
+                      <path d="M164 279c4-1 6-4 8-6" fill="none" stroke="#72b8ff" stroke-width="1.2" stroke-linecap="round"/>
+                      <path d="M189 276h12v9h-4l-4 3v-3h-4Z" fill="#f1c85f"/>
+                      <rect x="201" y="270" width="26" height="22" rx="6" fill="#343949" stroke="#fbbf24" stroke-width="1.2"/>
+                      <rect x="207" y="274" width="14" height="14" rx="4" fill="#6d5dfc"/>
+                      <path d="M211 281c.8-2.8 1.4-3.8 2-3.8s.8 3.2 1.5 3.2 1-4.8 2-4.8 1 5.1 2 5.1 1-2.1 1.6-2.1" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round"/>
+                      <circle cx="231" cy="271" r="8.5" fill="#fbbf24"/>
+                      <text x="231" y="274.5" text-anchor="middle" fill="#241a00" font-size="10" font-weight="700">2</text>
+                      <text x="332" y="282" fill="#c8ccd8" font-size="7.2">中 拼</text>
+                      <path d="M352 280h9m-2-3 3 3-3 3" fill="none" stroke="#c8ccd8" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+                      <rect x="367" y="277" width="9" height="7" rx="1.5" fill="none" stroke="#c8ccd8" stroke-width="1.1"/>
+                      <text x="393" y="281" text-anchor="middle" fill="#e6e8f0" font-size="7.2">12:27</text>
+                      <text x="393" y="290" text-anchor="middle" fill="#b8bcc9" font-size="5.8">2026/12/24</text>
+                    </g>
+                    <circle cx="135" cy="104" r="8.5" fill="#fbbf24"/>
+                    <text x="135" y="107.5" text-anchor="middle" fill="#241a00" font-size="10" font-weight="700">1</text>
+                  </svg>
+                  <div class="edge-case-caption">
+                    <div class="edge-case-kicker"><span class="edge-case-step">03</span>从开始菜单或任务栏启动</div>
+                    <p>在 Windows 开始菜单的“已固定”区域找到“虚拟歌姬中文调教小助手” <b>①</b>，或点击任务栏上的专属图标 <b>②</b>，即可在独立窗口中打开。首次在线加载并缓存模型后，可断网使用；在线 TTS 合成仍需联网。</p>
+                  </div>
+                </article>
+              </div>
+              <p class="edge-case-note">三幅示意图均为本页用 HTML / SVG / CSS 重绘，不是系统截图；实际界面以你所用的 Windows 与 Microsoft Edge 版本为准。</p>
+            </section>
+            <section class="info-section edge-case-section" id="android-firefox-help" tabindex="-1" aria-labelledby="android-install-title">
+              <div class="info-section-head">
+                <h3 id="android-install-title">示例二：Android 系统 Firefox 浏览器</h3>
+              </div>
+              <p class="edge-case-intro">在 Android 系统的 Firefox 中打开本页，按 <b>三个点 → 更多 → 添加应用到主屏幕 → 长按然后拖动图标</b> 操作。下面为关键界面示意（以 Firefox Nightly 深色主题为例，不同版本措辞可能略有差异）。</p>
+              <div class="edge-case-grid firefox-grid">
+                <article class="edge-case-card">
+                  <svg class="edge-case-art" viewBox="0 0 420 300" role="img" aria-labelledby="android-fig1-title">
+                    <title id="android-fig1-title">示意图一：点击 Android Firefox 右下角的三个点菜单按钮</title>
+                    <defs>
+                      <clipPath id="af1clip"><rect x="27" y="14" width="148" height="272" rx="18"/></clipPath>
+                      <linearGradient id="af1g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b54ff"/><stop offset="1" stop-color="#9a5cff"/></linearGradient>
+                    </defs>
+                    <rect x="0" y="0" width="420" height="300" rx="10" fill="#15171c"/>
+                    <rect x="22" y="9" width="158" height="282" rx="23" fill="#090a0d" stroke="#494d58"/>
+                    <g clip-path="url(#af1clip)">
+                      <rect x="27" y="14" width="148" height="272" fill="#17131f"/>
+                      <rect x="27" y="14" width="148" height="25" fill="#241d36"/>
+                      <text x="35" y="29" fill="#f0f1f5" font-size="7" font-weight="600">13:02</text>
+                      <rect x="143" y="23" width="10" height="4.5" rx="1" fill="none" stroke="#d8dbe4" stroke-width=".8"/>
+                      <rect x="145" y="24.2" width="6" height="2.2" rx=".5" fill="#d8dbe4"/>
+                      <path d="M133 26.5c1.8-2.2 3.6-2.2 5.4 0M135 27.8c.9-1 2-1 2.9 0" fill="none" stroke="#d8dbe4" stroke-width=".8" stroke-linecap="round"/>
+                      <circle cx="42" cy="48" r="8" fill="#2a2540" stroke="#575070"/>
+                      <path d="M38.5 48.5c1-2 2.5-3.2 4-3.2s3 1.2 3.4 2.8c.2.9-.5 1.7-1.5 1.7h-4.6c-.8 0-1.4-.5-1.3-1.3Z" fill="#d9d6e6" opacity=".85"/>
+                      <circle cx="62" cy="48" r="8" fill="#2a2540" stroke="#575070"/>
+                      <text x="62" y="51" text-anchor="middle" fill="#d9d6e6" font-size="7.5">?</text>
+                      <rect x="102" y="41" width="68" height="14" rx="7" fill="#2a2540" stroke="#575070"/>
+                      <text x="136" y="50" text-anchor="middle" fill="#cfcbdd" font-size="5.6">HF　自动　开启　关闭</text>
+                      <rect x="38" y="64" width="126" height="68" rx="8" fill="#1f1b2b" stroke="#342f45"/>
+                      <rect x="46" y="74" width="76" height="4" rx="2" fill="#514966"/>
+                      <rect x="46" y="84" width="98" height="4" rx="2" fill="#403a53"/>
+                      <rect x="46" y="94" width="60" height="4" rx="2" fill="#403a53"/>
+                      <rect x="46" y="106" width="108" height="16" rx="4" fill="#171320" stroke="#302b40"/>
+                      <rect x="38" y="140" width="126" height="36" rx="7" fill="#1f1b2b" stroke="#342f45"/>
+                      <rect x="46" y="150" width="86" height="4" rx="2" fill="#403a53"/>
+                      <rect x="46" y="160" width="64" height="4" rx="2" fill="#403a53"/>
+                      <rect x="44" y="188" width="108" height="23" rx="8" fill="url(#af1g)"/>
+                      <text x="98" y="203" text-anchor="middle" fill="#fff" font-size="7" font-weight="600">安装为本地应用</text>
+                      <text x="98" y="226" text-anchor="middle" fill="#a8a3b8" font-size="5.6">缓存大小：137.9 MB</text>
+
+                      <rect x="33" y="241" width="134" height="32" rx="16" fill="#2a2c32" stroke="#464a55"/>
+                      <circle cx="45" cy="257" r="5.6" fill="none" stroke="#d9dce6" stroke-width="1"/>
+                      <path d="m42.5 257 1.8 1.8 3-3.2" fill="none" stroke="#d9dce6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+                      <text x="54" y="259.5" fill="#cfd2dc" font-size="5.5">comer00.github.io</text>
+                      <path d="M112 252v10M107 257h10" fill="none" stroke="#e6e8ee" stroke-width="1.1" stroke-linecap="round"/>
+                      <rect x="124" y="252" width="15" height="10" rx="2.2" fill="none" stroke="#e6e8ee" stroke-width="1"/>
+                      <text x="131.5" y="259.2" text-anchor="middle" fill="#e6e8ee" font-size="5.2">23</text>
+                      <circle cx="151" cy="252" r="1.25" fill="#f0f2f7"/>
+                      <circle cx="151" cy="257" r="1.25" fill="#f0f2f7"/>
+                      <circle cx="151" cy="262" r="1.25" fill="#f0f2f7"/>
+                      <circle cx="151" cy="257" r="11" fill="none" stroke="#fbbf24" stroke-width="1.3" stroke-dasharray="3 2.2"/>
+                    </g>
+                    <path d="M163 257C190 257 186 150 206 144" fill="none" stroke="#fbbf24" stroke-width="1.1" stroke-dasharray="3 2.5" opacity=".75"/>
+                    <rect x="206" y="76" width="196" height="128" rx="12" fill="#22252e" stroke="#525765"/>
+                    <text x="220" y="95" fill="#aeb2c0" font-size="7.4" font-weight="600">Firefox 底部工具栏</text>
+                    <rect x="216" y="108" width="176" height="34" rx="17" fill="#15171c" stroke="#5f6474"/>
+                    <circle cx="232" cy="125" r="5.6" fill="none" stroke="#d9dce6" stroke-width="1.1"/>
+                    <path d="m229.5 125 1.8 1.8 3-3.2" fill="none" stroke="#d9dce6" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+                    <text x="242" y="128" fill="#cfd2dc" font-size="6.8">comer00.github.io</text>
+                    <path d="M307 120v10M302 125h10" fill="none" stroke="#e6e8ee" stroke-width="1.2" stroke-linecap="round"/>
+                    <rect x="321" y="119" width="16" height="11" rx="2.4" fill="none" stroke="#e6e8ee" stroke-width="1.1"/>
+                    <text x="329" y="127.2" text-anchor="middle" fill="#e6e8ee" font-size="5.6">23</text>
+                    <circle cx="367" cy="120" r="1.5" fill="#f0f2f7"/>
+                    <circle cx="367" cy="125" r="1.5" fill="#f0f2f7"/>
+                    <circle cx="367" cy="130" r="1.5" fill="#f0f2f7"/>
+                    <circle cx="367" cy="125" r="14" fill="none" stroke="#fbbf24" stroke-width="1.3" stroke-dasharray="3 2.4"/>
+                    <circle cx="384" cy="107" r="8.5" fill="#fbbf24"/>
+                    <text x="384" y="110.5" text-anchor="middle" fill="#241a00" font-size="10" font-weight="700">1</text>
+                    <text x="220" y="166" fill="#f2f3f8" font-size="9" font-weight="700">点击右下角“三个点”</text>
+                    <text x="220" y="181" fill="#b3b7c3" font-size="7.2">打开 Firefox 主菜单</text>
+                  </svg>
+                  <div class="edge-case-caption">
+                    <div class="edge-case-kicker"><span class="edge-case-step">01</span>三个点</div>
+                    <p>在 Android 系统的 Firefox 中打开本页，点击右下角的<b>“三个点”</b>菜单按钮 <b>①</b>。</p>
+                  </div>
+                </article>
+
+                <article class="edge-case-card">
+                  <svg class="edge-case-art" viewBox="0 0 420 300" role="img" aria-labelledby="android-fig2-title">
+                    <title id="android-fig2-title">示意图二：在 Android Firefox 菜单中选择更多</title>
+                    <defs>
+                      <clipPath id="af2clip"><rect x="27" y="14" width="148" height="272" rx="18"/></clipPath>
+                    </defs>
+                    <rect x="0" y="0" width="420" height="300" rx="10" fill="#15171c"/>
+                    <rect x="22" y="9" width="158" height="282" rx="23" fill="#090a0d" stroke="#494d58"/>
+                    <g clip-path="url(#af2clip)">
+                      <rect x="27" y="14" width="148" height="272" fill="#17131f"/>
+                      <rect x="27" y="14" width="148" height="25" fill="#241d36"/>
+                      <text x="35" y="29" fill="#f0f1f5" font-size="7" font-weight="600">13:02</text>
+                      <circle cx="42" cy="46" r="8" fill="#2a2540" stroke="#575070"/>
+                      <circle cx="62" cy="46" r="8" fill="#2a2540" stroke="#575070"/>
+                      <rect x="102" y="39" width="68" height="14" rx="7" fill="#2a2540" stroke="#575070"/>
+                      <path d="M27 112a18 18 0 0 1 18-18h112a18 18 0 0 1 18 18v174H27Z" fill="#24252b"/>
+                      <rect x="87" y="101" width="28" height="3" rx="1.5" fill="#7b7e88"/>
+                      <g font-size="6.5" fill="#e2e4eb">
+                        <path d="m38 124 2.2-4.8 2.2 4.8 4.8.7-3.5 3 .8 4.9-4.3-2.6-4.3 2.6.8-4.9-3.5-3Z" fill="none" stroke="#b7bbc8" stroke-width=".9"/>
+                        <text x="58" y="126">为页面添加书签</text>
+                        <circle cx="42" cy="142" r="3.2" fill="none" stroke="#b7bbc8" stroke-width=".9"/>
+                        <path d="m44.5 144.5 2.2 2.2" stroke="#b7bbc8" stroke-width=".9" stroke-linecap="round"/>
+                        <text x="58" y="144.5">在页面中查找</text>
+                        <rect x="38" y="157" width="8" height="6" rx="1.2" fill="none" stroke="#b7bbc8" stroke-width=".9"/>
+                        <text x="58" y="163">桌面版网站</text>
+                        <rect x="128" y="153" width="32" height="13" rx="6.5" fill="#1b1c21"/>
+                        <text x="144" y="162" text-anchor="middle" font-size="4.7" fill="#cbced8">未启用</text>
+                        <path d="M40 174h3.5v3.5h3v3.5h-3v3.5H40v-3.5h-3v-3.5h3Z" fill="none" stroke="#b7bbc8" stroke-width=".9" transform="translate(0,-2)"/>
+                        <text x="58" y="181.5">扩展</text>
+                      </g>
+                      <rect x="31" y="190" width="140" height="24" rx="6" fill="#343843" stroke="#fbbf24" stroke-width="1.15" stroke-dasharray="3 2.2"/>
+                      <circle cx="41" cy="202" r="1.2" fill="#eef0f5"/>
+                      <circle cx="45" cy="202" r="1.2" fill="#eef0f5"/>
+                      <circle cx="49" cy="202" r="1.2" fill="#eef0f5"/>
+                      <text x="58" y="205" fill="#f2f4f9" font-size="7" font-weight="700">更多</text>
+                      <circle cx="159" cy="202" r="8" fill="#1b1c21"/>
+                      <path d="m156 200 3 3 3-3" fill="none" stroke="#d4d7e0" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
+                      <g>
+                        <rect x="31" y="218" width="31" height="25" rx="5" fill="#30323b"/>
+                        <rect x="64" y="218" width="31" height="25" rx="5" fill="#30323b"/>
+                        <rect x="97" y="218" width="31" height="25" rx="5" fill="#30323b"/>
+                        <rect x="130" y="218" width="31" height="25" rx="5" fill="#30323b"/>
+                        <text x="46.5" y="238" text-anchor="middle" fill="#c9ccd7" font-size="4.6">历史</text>
+                        <text x="79.5" y="238" text-anchor="middle" fill="#c9ccd7" font-size="4.6">书签</text>
+                        <text x="112.5" y="238" text-anchor="middle" fill="#c9ccd7" font-size="4.6">下载</text>
+                        <text x="145.5" y="238" text-anchor="middle" fill="#c9ccd7" font-size="4.6">密码</text>
+                        <circle cx="42" cy="254" r="5" fill="none" stroke="#aeb2c0" stroke-width=".9"/>
+                        <text x="53" y="255" fill="#c3c6d1" font-size="5.2">账号与同步</text>
+                        <circle cx="42" cy="270" r="4.5" fill="none" stroke="#aeb2c0" stroke-width=".9"/>
+                        <text x="53" y="271.5" fill="#c3c6d1" font-size="5.2">设置</text>
+                      </g>
+                    </g>
+                    <path d="M172 202C194 195 190 152 206 148" fill="none" stroke="#fbbf24" stroke-width="1.1" stroke-dasharray="3 2.5" opacity=".75"/>
+                    <rect x="206" y="92" width="196" height="124" rx="12" fill="#22252e" stroke="#525765"/>
+                    <text x="220" y="111" fill="#aeb2c0" font-size="7.4" font-weight="600">Firefox 菜单</text>
+                    <rect x="216" y="120" width="176" height="42" rx="10" fill="#2f323b" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="3 2.3"/>
+                    <circle cx="234" cy="141" r="1.6" fill="#eef0f5"/>
+                    <circle cx="240" cy="141" r="1.6" fill="#eef0f5"/>
+                    <circle cx="246" cy="141" r="1.6" fill="#eef0f5"/>
+                    <text x="258" y="145.5" fill="#f2f4f9" font-size="11" font-weight="700">更多</text>
+                    <circle cx="369" cy="141" r="9" fill="#1b1c21"/>
+                    <path d="m365.5 138.5 3.5 3.5 3.5-3.5" fill="none" stroke="#d4d7e0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <circle cx="383" cy="112" r="8.5" fill="#fbbf24"/>
+                    <text x="383" y="115.5" text-anchor="middle" fill="#241a00" font-size="10" font-weight="700">1</text>
+                    <text x="220" y="184" fill="#f2f3f8" font-size="9" font-weight="700">点击“更多”</text>
+                    <text x="220" y="199" fill="#b3b7c3" font-size="7.2">展开完整菜单列表</text>
+                  </svg>
+                  <div class="edge-case-caption">
+                    <div class="edge-case-kicker"><span class="edge-case-step">02</span>更多</div>
+                    <p>在弹出的 Firefox 菜单中点击<b>“更多”</b> <b>①</b>，展开完整的菜单列表。</p>
+                  </div>
+                </article>
+
+                <article class="edge-case-card">
+                  <svg class="edge-case-art" viewBox="0 0 420 300" role="img" aria-labelledby="android-fig3-title">
+                    <title id="android-fig3-title">示意图三：在 Android Firefox 更多菜单中点击添加应用到主屏幕</title>
+                    <defs>
+                      <clipPath id="af3clip"><rect x="27" y="14" width="148" height="272" rx="18"/></clipPath>
+                    </defs>
+                    <rect x="0" y="0" width="420" height="300" rx="10" fill="#15171c"/>
+                    <rect x="22" y="9" width="158" height="282" rx="23" fill="#090a0d" stroke="#494d58"/>
+                    <g clip-path="url(#af3clip)">
+                      <rect x="27" y="14" width="148" height="272" fill="#1f2025"/>
+                      <rect x="27" y="14" width="148" height="17" fill="#17181c"/>
+                      <text x="35" y="25.5" fill="#f0f1f5" font-size="7" font-weight="600">13:03</text>
+                      <path d="M27 44a16 16 0 0 1 16-16h116a16 16 0 0 1 16 16v242H27Z" fill="#24252b"/>
+                      <rect x="87" y="35" width="28" height="2.6" rx="1.3" fill="#7b7e88"/>
+                      <g font-size="6.5" fill="#e2e4eb">
+                        <rect x="36" y="48" width="7" height="7" rx="1.5" fill="none" stroke="#b7bbc8" stroke-width=".9"/>
+                        <text x="48" y="56">翻译页面</text>
+                        <path d="M36 73h6v4h-6Z" fill="none" stroke="#777b87" stroke-width=".9"/>
+                        <text x="48" y="78" fill="#8b8f9c">生成页面摘要</text>
+                        <circle cx="39.5" cy="96" r="3.4" fill="none" stroke="#b7bbc8" stroke-width=".9"/>
+                        <text x="48" y="100">反馈网站问题</text>
+                        <rect x="36" y="113" width="7" height="7" rx="1.5" fill="none" stroke="#b7bbc8" stroke-width=".9"/>
+                        <text x="48" y="122">添加快捷方式</text>
+                      </g>
+                      <rect x="31" y="132" width="140" height="24" rx="5" fill="#343843" stroke="#fbbf24" stroke-width="1.15" stroke-dasharray="3 2.2"/>
+                      <rect x="36" y="137" width="10" height="13" rx="2" fill="none" stroke="#f1f3f8" stroke-width="1"/>
+                      <path d="M46 137v5M43.5 139.5h5" fill="none" stroke="#f1f3f8" stroke-width="1" stroke-linecap="round"/>
+                      <text x="54" y="147" fill="#f2f4f9" font-size="6.6" font-weight="700">添加应用到主屏幕</text>
+                      <g font-size="6.5" fill="#e2e4eb">
+                        <rect x="36" y="158" width="7" height="7" rx="1.4" fill="none" stroke="#b7bbc8" stroke-width=".9"/>
+                        <text x="48" y="166">添加到群组</text>
+                        <rect x="36" y="180" width="7" height="7" rx="1.4" fill="none" stroke="#858996" stroke-width=".9"/>
+                        <text x="48" y="188" fill="#8b8f9c">在应用中打开</text>
+                        <path d="M36 203h7v8h-7Z" fill="none" stroke="#b7bbc8" stroke-width=".9"/>
+                        <text x="48" y="210">另存为 PDF</text>
+                        <rect x="36" y="224" width="8" height="6" rx="1" fill="none" stroke="#b7bbc8" stroke-width=".9"/>
+                        <text x="48" y="232">打印</text>
+                      </g>
+                      <line x1="27" y1="248" x2="175" y2="248" stroke="#3b3e47"/>
+                      <g fill="none" stroke="#c3c7d2" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M44 262h-8m3-3-3 3 3 3"/>
+                        <path d="M82 262h8m-3-3 3 3-3 3"/>
+                        <circle cx="118" cy="260" r="2"/><circle cx="111" cy="265" r="1.7"/><circle cx="125" cy="265" r="1.7"/>
+                        <path d="M155 259a4.5 4.5 0 1 1 0 7"/>
+                      </g>
+                      <g fill="#9da1ad" font-size="4.8" text-anchor="middle">
+                        <text x="45" y="278">后退</text><text x="79" y="278">前进</text><text x="118" y="278">分享</text><text x="155" y="278">刷新</text>
+                      </g>
+                    </g>
+                    <path d="M173 144C195 144 190 140 206 136" fill="none" stroke="#fbbf24" stroke-width="1.1" stroke-dasharray="3 2.5" opacity=".75"/>
+                    <rect x="206" y="82" width="196" height="146" rx="12" fill="#22252e" stroke="#525765"/>
+                    <text x="220" y="101" fill="#aeb2c0" font-size="7.4" font-weight="600">展开后的“更多”菜单</text>
+                    <rect x="216" y="112" width="176" height="48" rx="10" fill="#2f323b" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="3 2.3"/>
+                    <rect x="228" y="126" width="16" height="20" rx="3" fill="none" stroke="#f1f3f8" stroke-width="1.2"/>
+                    <path d="M244 126v8M240 130h8" fill="none" stroke="#f1f3f8" stroke-width="1.2" stroke-linecap="round"/>
+                    <text x="256" y="141" fill="#f2f4f9" font-size="9.2" font-weight="700">添加应用到主屏幕</text>
+                    <circle cx="383" cy="111" r="8.5" fill="#fbbf24"/>
+                    <text x="383" y="114.5" text-anchor="middle" fill="#241a00" font-size="10" font-weight="700">1</text>
+                    <text x="220" y="184" fill="#f2f3f8" font-size="8.9" font-weight="700">点击“添加应用到主屏幕”</text>
+                    <text x="220" y="199" fill="#b3b7c3" font-size="7.2">在展开列表中找到该项</text>
+                  </svg>
+                  <div class="edge-case-caption">
+                    <div class="edge-case-kicker"><span class="edge-case-step">03</span>添加应用到主屏幕</div>
+                    <p>在展开的菜单列表中找到并点击<b>“添加应用到主屏幕”</b> <b>①</b>（部分版本显示为“添加到主屏幕”）。</p>
+                  </div>
+                </article>
+
+                <article class="edge-case-card">
+                  <svg class="edge-case-art" viewBox="0 0 420 300" role="img" aria-labelledby="android-fig4-title">
+                    <title id="android-fig4-title">示意图四：在添加至桌面界面按住应用图标不松手并拖动到桌面</title>
+                    <defs>
+                      <clipPath id="af4clip"><rect x="27" y="14" width="148" height="272" rx="18"/></clipPath>
+                      <linearGradient id="af4g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b54ff"/><stop offset="1" stop-color="#9a5cff"/></linearGradient>
+                    </defs>
+                    <rect x="0" y="0" width="420" height="300" rx="10" fill="#15171c"/>
+                    <rect x="22" y="9" width="158" height="282" rx="23" fill="#090a0d" stroke="#494d58"/>
+                    <g clip-path="url(#af4clip)">
+                      <rect x="27" y="14" width="148" height="272" fill="#17131f"/>
+                      <rect x="27" y="14" width="148" height="25" fill="#241d36"/>
+                      <text x="35" y="29" fill="#f0f1f5" font-size="7" font-weight="600">13:03</text>
+                      <rect x="34" y="58" width="120" height="70" rx="7" fill="#1f1b2b" stroke="#342f45" opacity=".55"/>
+                      <rect x="34" y="142" width="120" height="72" rx="7" fill="#1f1b2b" stroke="#342f45" opacity=".4"/>
+                      <rect x="27" y="14" width="148" height="272" fill="#000" opacity=".28"/>
+                      <path d="M27 166a20 20 0 0 1 20-20h108a20 20 0 0 1 20 20v120H27Z" fill="#24252b"/>
+                      <text x="101" y="165" text-anchor="middle" fill="#f3f4f8" font-size="9.5" font-weight="700">添加至桌面</text>
+                      <text x="101" y="179" text-anchor="middle" fill="#d0d3dd" font-size="5.5">轻触并按住此微件即可在</text>
+                      <text x="101" y="189" text-anchor="middle" fill="#d0d3dd" font-size="5.5">主屏幕上随意移动它</text>
+                      <rect x="87" y="198" width="28" height="28" rx="7" fill="url(#af4g)"/>
+                      <path d="M94 215c1.6-5.2 2.8-6.9 3.9-6.9s1.4 5.8 2.8 5.8 1.7-8.6 3.5-8.6 1.9 9.2 3.6 9.2 1.5-3.7 2.8-3.7" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
+                      <rect x="82" y="193" width="38" height="38" rx="10" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="3 2.2"/>
+                      <circle cx="101" cy="212" r="4.5" fill="#fbbf24" opacity=".85"/>
+                      <path d="M120 198C137 181 132 150 153 135" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-linecap="round" stroke-dasharray="3 2.2"/>
+                      <path d="m147 139 7-5-1 8" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                      <text x="101" y="241" text-anchor="middle" fill="#f0f2f7" font-size="7.5">中文调教小助手</text>
+                      <text x="101" y="252" text-anchor="middle" fill="#aeb2c0" font-size="6">1 × 1</text>
+                      <line x1="101" y1="259" x2="101" y2="272" stroke="#454955"/>
+                      <text x="64" y="269" text-anchor="middle" fill="#b8c7f5" font-size="7.5">取消</text>
+                      <text x="142" y="269" text-anchor="middle" fill="#8ab4f8" font-size="8">添加</text>
+                    </g>
+                    <path d="M145 159C180 142 186 150 206 140" fill="none" stroke="#fbbf24" stroke-width="1.1" stroke-dasharray="3 2.5" opacity=".75"/>
+                    <rect x="206" y="58" width="196" height="180" rx="12" fill="#22252e" stroke="#525765"/>
+                    <text x="220" y="77" fill="#aeb2c0" font-size="7.4" font-weight="600">“添加至桌面”界面</text>
+                    <rect x="214" y="88" width="180" height="94" rx="10" fill="#2f323b" stroke="#555a69"/>
+                    <text x="304" y="106" text-anchor="middle" fill="#f3f4f8" font-size="8.5" font-weight="700">添加至桌面</text>
+                    <text x="304" y="119" text-anchor="middle" fill="#b9bdc9" font-size="6.2">轻触并按住此微件即可移动</text>
+                    <rect x="230" y="134" width="34" height="34" rx="9" fill="url(#af4g)"/>
+                    <path d="M238.5 155c1.9-6.2 3.4-8.2 4.7-8.2s1.7 7 3.4 7 2.2-10.4 4.2-10.4 2.3 11.2 4.4 11.2 1.8-4.5 3.4-4.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+                    <rect x="226" y="130" width="42" height="42" rx="11" fill="none" stroke="#fbbf24" stroke-width="1.3" stroke-dasharray="3 2.2"/>
+                    <circle cx="247" cy="151" r="5" fill="#fbbf24" opacity=".85"/>
+                    <path d="M274 151h46" fill="none" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3 2.2"/>
+                    <path d="m315 146 9 5-9 5Z" fill="#fbbf24"/>
+                    <rect x="330" y="130" width="42" height="42" rx="11" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="3 2.4"/>
+                    <circle cx="266" cy="126" r="8.5" fill="#fbbf24"/>
+                    <text x="266" y="129.5" text-anchor="middle" fill="#241a00" font-size="10" font-weight="700">1</text>
+                    <text x="220" y="202" fill="#f2f3f8" font-size="8.8" font-weight="700">按住图标不松手再拖动</text>
+                    <text x="220" y="216" fill="#b3b7c3" font-size="7.1">不是点击“添加”</text>
+                    <text x="220" y="228" fill="#b3b7c3" font-size="6.4">拖到桌面合适位置后再松手</text>
+                  </svg>
+                  <div class="edge-case-caption">
+                    <div class="edge-case-kicker"><span class="edge-case-step">04</span>长按然后拖动图标</div>
+                    <p>出现“添加至桌面”界面时，<b>不是点击“添加”</b>，而是直接<b>按住应用图标不松手</b>，然后拖动到桌面合适位置再松手。</p>
+                  </div>
+                </article>
+
+                <article class="edge-case-card firefox-result-card">
+                  <svg class="edge-case-art" viewBox="0 0 420 300" role="img" aria-labelledby="android-result-title">
+                    <title id="android-result-title">完成后：应用图标出现在 Android 桌面</title>
+                    <defs>
+                      <clipPath id="af5clip"><rect x="27" y="14" width="148" height="272" rx="18"/></clipPath>
+                      <linearGradient id="af5g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b54ff"/><stop offset="1" stop-color="#9a5cff"/></linearGradient>
+                      <linearGradient id="af5wall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d2035"/><stop offset=".55" stop-color="#123256"/><stop offset="1" stop-color="#0a2a4d"/></linearGradient>
+                    </defs>
+                    <rect x="0" y="0" width="420" height="300" rx="10" fill="#15171c"/>
+                    <rect x="22" y="9" width="158" height="282" rx="23" fill="#090a0d" stroke="#494d58"/>
+                    <g clip-path="url(#af5clip)">
+                      <rect x="27" y="14" width="148" height="272" fill="url(#af5wall)"/>
+                      <text x="35" y="26" fill="#f0f1f5" font-size="7" font-weight="600">13:03</text>
+                      <text x="36" y="56" fill="#f4f6ff" font-size="17" font-weight="300">13:03</text>
+                      <text x="145" y="47" text-anchor="end" fill="#d8e1f5" font-size="5.5">阴 6°</text>
+                      <text x="145" y="56" text-anchor="end" fill="#c2cee5" font-size="4.7">12月24日 周四</text>
+
+                      <rect x="86" y="74" width="30" height="30" rx="8" fill="url(#af5g)"/>
+                      <path d="M93 92c1.8-5.8 3.1-7.7 4.3-7.7s1.5 6.4 3.1 6.4 1.9-9.5 3.9-9.5 2.1 10.2 4 10.2 1.7-4 3.1-4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+                      <rect x="81" y="69" width="40" height="40" rx="10" fill="none" stroke="#fbbf24" stroke-width="1.3" stroke-dasharray="3 2.3"/>
+                      <circle cx="120" cy="72" r="6.5" fill="#fbbf24"/>
+                      <path d="m117.5 72 1.8 1.8 3.1-3.4" fill="none" stroke="#241a00" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+
+                      <g>
+                        <rect x="36" y="128" width="22" height="22" rx="6" fill="#dfe6f2"/>
+                        <circle cx="47" cy="139" r="6" fill="#3a7bd5"/>
+                        <rect x="70" y="128" width="22" height="22" rx="6" fill="#d6d9df"/>
+                        <path d="M76 139h10" stroke="#4b5160" stroke-width="2"/>
+                        <rect x="104" y="128" width="22" height="22" rx="6" fill="#2d3440"/>
+                        <rect x="109" y="133" width="5" height="5" fill="#f5c84b"/>
+                        <rect x="116" y="133" width="5" height="5" fill="#e86b6b"/>
+                        <rect x="109" y="140" width="5" height="5" fill="#65c7a5"/>
+                        <rect x="138" y="128" width="22" height="22" rx="6" fill="#1eb7a6"/>
+                        <path d="m144 140 5-5 5 5" fill="none" stroke="#0a2b3a" stroke-width="2" stroke-linecap="round"/>
+
+                        <rect x="36" y="170" width="22" height="22" rx="6" fill="#15181e"/>
+                        <path d="m42 181 5 2 5-2M47 178v8" stroke="#e8ebf2" stroke-width="1.2" fill="none"/>
+                        <rect x="70" y="170" width="22" height="22" rx="6" fill="#30343c"/>
+                        <circle cx="81" cy="181" r="6" fill="#e6e9f0"/>
+                        <rect x="104" y="170" width="22" height="22" rx="6" fill="#c95353"/>
+                        <path d="M110 181h10" stroke="#fff" stroke-width="2"/>
+                        <rect x="138" y="170" width="22" height="22" rx="6" fill="#4c5566"/>
+                        <circle cx="149" cy="181" r="5" fill="none" stroke="#dce2ed" stroke-width="1.5"/>
+
+                        <rect x="36" y="212" width="22" height="22" rx="6" fill="#2a5fb8"/>
+                        <path d="m42 228 5-9 5 9Z" fill="#9dc2ff"/>
+                        <rect x="70" y="212" width="22" height="22" rx="6" fill="#8a6b54"/>
+                        <path d="m75 225 8-4-3 8Z" fill="#b9dcff"/>
+                        <rect x="104" y="212" width="22" height="22" rx="6" fill="#1d70e8"/>
+                        <path d="M111 219h8v8h-8Z" fill="none" stroke="#fff" stroke-width="1.4"/>
+                        <rect x="138" y="212" width="22" height="22" rx="6" fill="#25a55b"/>
+                        <circle cx="149" cy="223" r="5" fill="#e8f5ec"/>
+                      </g>
+
+                      <rect x="40" y="256" width="28" height="24" rx="7" fill="#1e9b5b"/>
+                      <rect x="82" y="256" width="28" height="24" rx="7" fill="#1b9c59"/>
+                      <rect x="124" y="256" width="28" height="24" rx="7" fill="#5b3da8"/>
+                      <path d="M137 263c3 6 8 6 7 0-2 2-4 1-7 0Z" fill="#e46a54"/>
+                      <path d="M132 276c2-7 4-9 6-9s4 2 6 9Z" fill="#b9b6c8"/>
+                    </g>
+                    <path d="M126 72C166 66 184 96 206 110" fill="none" stroke="#fbbf24" stroke-width="1.1" stroke-dasharray="3 2.5" opacity=".75"/>
+                    <rect x="206" y="76" width="196" height="148" rx="12" fill="#22252e" stroke="#525765"/>
+                    <text x="220" y="95" fill="#aeb2c0" font-size="7.4" font-weight="600">Android 桌面</text>
+                    <rect x="216" y="104" width="176" height="76" rx="8" fill="url(#af5wall)" stroke="#3f4b75"/>
+                    <rect x="282" y="120" width="44" height="44" rx="12" fill="url(#af5g)"/>
+                    <path d="M293 145c2.5-8 4.5-10.7 6.2-10.7s2.2 9 4.4 9 2.7-13.4 5.4-13.4 3 14 5.6 14 2.3-5.6 4.4-5.6" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+                    <rect x="278" y="116" width="52" height="52" rx="14" fill="none" stroke="#fbbf24" stroke-width="1.3" stroke-dasharray="3 2.3"/>
+                    <circle cx="326" cy="116" r="7" fill="#fbbf24"/>
+                    <path d="m322.8 116 2 2 3.4-3.8" fill="none" stroke="#241a00" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <text x="220" y="198" fill="#f2f3f8" font-size="8.8" font-weight="700">图标已出现在桌面</text>
+                    <text x="220" y="212" fill="#b3b7c3" font-size="7.1">点击图标即可打开使用</text>
+                  </svg>
+                  <div class="edge-case-caption">
+                    <div class="edge-case-kicker"><span class="edge-case-step">✓</span>完成后：图标出现在桌面</div>
+                    <p>按住图标拖动到合适位置并松手后，应用图标会出现在 Android 桌面；之后点击图标即可打开（首次在线加载并缓存模型后可离线使用）。</p>
+                  </div>
+                </article>
+              </div>
+              <p class="edge-case-note">以上为关键界面重绘，不是系统截图；实际界面与菜单文字以你所用的 Android 系统、Firefox 版本及主题为准。添加到桌面的是网页应用入口，首次仍需在线加载并缓存模型。</p>
+            </section>
+        </div>
+        <div class="info-tab-panel" id="info-panel-licenses" role="tabpanel" aria-labelledby="info-tab-licenses" data-info-panel="licenses" hidden>
+            <section class="info-section" id="info-refs-section" aria-labelledby="info-refs-title">
+              <div class="info-section-head">
+                <h3 id="info-refs-title">参考项目与许可证</h3>
+                <span class="license-summary">LGPL-3.0-or-later · Apache-2.0 · MIT</span>
+              </div>
+              <div class="license-grid">
+              <article class="license-card">
+                <div class="license-card-head"><a href="https://github.com/Xiantaidu/PinyinASR" target="_blank" rel="noreferrer">PinyinASR</a><span class="license-badge apache">Apache-2.0</span></div>
+                <p>无调拼音 CTC 识别模型（量化权重 <a href="https://huggingface.co/NewComer00/PinyinASR-quant" target="_blank" rel="noreferrer">NewComer00/PinyinASR-quant</a>，运行时按右上角 HF 镜像三态开关下载并校验 SHA-256）。</p>
+                <a class="license-link" href="./licenses/PinyinASR-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+              </article>
+              <article class="license-card">
+                <div class="license-card-head"><a href="https://github.com/openvpi/GAME" target="_blank" rel="noreferrer">GAME</a><span class="license-badge mit">MIT</span></div>
+                <p>Generative Adaptive MIDI Extractor：v1.0.3 small ONNX 经 INT8 per-channel DQ 量化（<a href="https://huggingface.co/NewComer00/GAME-quant" target="_blank" rel="noreferrer">NewComer00/GAME-quant</a>，encoder / segmenter / estimator 共 14.85 MB，运行时从 Hugging Face / hf-mirror 下载并缓存）与 Slicer 静音切段算法（浏览器端前端推理）。</p>
+                <a class="license-link" href="./licenses/GAME-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+              </article>
+              <article class="license-card">
+                <div class="license-card-head"><a href="https://github.com/lj1995/VoiceConversionWebUI" target="_blank" rel="noreferrer">RMVPE</a><span class="license-badge mit">MIT</span></div>
+                <p>音高提取分支（量化模型 <a href="https://huggingface.co/NewComer00/rmvpe-quant" target="_blank" rel="noreferrer">NewComer00/rmvpe-quant</a>，W4/W8 9 MB，运行时从 Hugging Face / hf-mirror 下载并缓存）。</p>
+                <a class="license-link" href="./licenses/RMVPE-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+              </article>
+              <article class="license-card">
+                <div class="license-card-head"><a href="https://github.com/lars76/swift-f0" target="_blank" rel="noreferrer">SwiftF0</a><span class="license-badge mit">MIT</span></div>
+                <p>轻量 F0 估计分支（390 KB ONNX，运行时优先从 jsDelivr 下载并缓存，失败回退 GitHub Raw），与 RMVPE 融合生成目标音高曲线。</p>
+                <a class="license-link" href="./licenses/SwiftF0-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+              </article>
+              <article class="license-card">
+                <div class="license-card-head"><a href="https://github.com/NewComer00/expressive" target="_blank" rel="noreferrer">expressive-web</a><span class="license-badge mit">MIT</span></div>
+                <p>RMVPE mel/decode、SwiftF0 前处理与时间戳、混合音高融合的 Rust/WASM 核心（<code>wasm/</code>）。</p>
+                <a class="license-link" href="./licenses/expressive-web-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+              </article>
+              <article class="license-card">
+                <div class="license-card-head"><a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noreferrer">ONNX Runtime Web</a><span class="license-badge mit">MIT</span></div>
+                <p>浏览器端 WASM 推理运行时（1.31.1，<code>ort/</code>），执行 PinyinASR、GAME、RMVPE 与 SwiftF0 ONNX 模型。</p>
+                <a class="license-link" href="./licenses/ONNXRuntime-MIT.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+              </article>
+              <article class="license-card">
+                <div class="license-card-head"><a href="https://github.com/mozillazg/pinyin-data" target="_blank" rel="noreferrer">pinyin-data</a><span class="license-badge mit">MIT</span></div>
+                <p>汉字→无调拼音多音字词典（生成 <code>pinyin_dict.js</code>），用于参考文本对齐与拼音修正。</p>
+                <a class="license-link" href="./licenses/pinyin-data-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+              </article>
+              <article class="license-card">
+                <div class="license-card-head"><a href="https://github.com/rany2/edge-tts" target="_blank" rel="noreferrer">edge-tts</a><span class="license-badge lgpl">LGPLv3</span></div>
+                <p>浏览器端 Edge TTS WebSocket 协议与 <code>Sec-MS-GEC</code> 生成逻辑移植来源；仅在线 TTS 合成时使用。</p>
+                <a class="license-link" href="./licenses/edge-tts-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+              </article>
+              <article class="license-card">
+                <div class="license-card-head"><a href="https://github.com/SoulMelody/LibreSVIP" target="_blank" rel="noreferrer">LibreSVIP</a><span class="license-badge mit">MIT</span></div>
+                <p>X Studio 3 <code>.svip3</code> protobuf、OpenUtau <code>.ustx</code>、UtaFormatix Data 与 Synthesizer V Studio 2 <code>.svp</code> 格式参考。</p>
+                <a class="license-link" href="./licenses/LibreSVIP-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+              </article>
+              <article class="license-card">
+                <div class="license-card-head"><a href="https://github.com/sdercolin/utaformatix3" target="_blank" rel="noreferrer">UtaFormatix3</a><span class="license-badge apache">Apache-2.0</span></div>
+                <p>UtaFormatix Data（<code>.ufdata</code>）JSON 结构、绝对音高曲线语义、OpenUtau USTX 约定参考。</p>
+                <a class="license-link" href="./licenses/UtaFormatix3-LICENSE.md" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+              </article>
+              <article class="license-card">
+                <div class="license-card-head"><a href="https://github.com/openutau/OpenUtau" target="_blank" rel="noreferrer">OpenUtau</a><span class="license-badge mit">MIT</span></div>
+                <p>USTX 0.6 字段、拼音歌词约定、<code>snap_first</code> 连音吸附与 <code>pitd</code> 音高曲线行为参考。</p>
+                <a class="license-link" href="./licenses/OpenUtau-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+              </article>
+              </div>
+              <p class="info-footnote">本项目代码采用 GNU LGPL v3.0 或更高版本（LGPL-3.0-or-later，Copyright © 2025 NewComer00），完整许可证文本见仓库 <code>LICENSE</code>；第三方组件保留各自许可，归属见 <code>THIRD_PARTY.md</code> 与 <code>licenses/</code>。Synthesizer V Studio 2 仅作为工程格式与兼容性参考，不包含其代码或声库。</p>
+            </section>
+        </div>
       </div>
     </div>
   </div>

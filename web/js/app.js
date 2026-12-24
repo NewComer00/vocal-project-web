@@ -206,13 +206,51 @@ function selectInfoNode(id) {
 }
 
 let infoModalLastFocus = null;
-function openInfoModal() {
-  if (!els.infoModal || !els.infoModal.hidden) return;
-  infoModalLastFocus = document.activeElement;
-  els.infoModal.hidden = false;
-  document.body.classList.add("modal-open");
-  selectInfoNode("input");
-  if (els.infoClose) els.infoClose.focus();
+let clearCacheLastFocus = null;
+let activeInfoTab = "flow";
+function setInfoTab(tabId, { focusTab = false } = {}) {
+  if (!els.infoModal) return;
+  const tabs = [...els.infoModal.querySelectorAll("[role=\"tab\"][data-info-tab]")];
+  const panels = [...els.infoModal.querySelectorAll("[data-info-panel]")];
+  if (!tabs.some((tab) => tab.dataset.infoTab === tabId)) return;
+  activeInfoTab = tabId;
+  for (const tab of tabs) {
+    const active = tab.dataset.infoTab === tabId;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-selected", active ? "true" : "false");
+    tab.tabIndex = active ? 0 : -1;
+    if (active && focusTab) tab.focus({ preventScroll: true });
+  }
+  for (const panel of panels) {
+    const active = panel.dataset.infoPanel === tabId;
+    panel.hidden = !active;
+    panel.classList.toggle("active", active);
+  }
+  if (els.infoModalBody) els.infoModalBody.scrollTop = 0;
+}
+function focusInfoSection(sectionId) {
+  const section = document.getElementById(sectionId);
+  if (!section) return;
+  section.scrollIntoView({ block: "start", behavior: "auto" });
+  section.classList.remove("flash");
+  void section.offsetWidth;
+  section.classList.add("flash");
+  window.setTimeout(() => section.classList.remove("flash"), 1600);
+  section.focus({ preventScroll: true });
+}
+function openInfoModal({ tab = "flow", sectionId = null } = {}) {
+  if (!els.infoModal) return;
+  if (els.infoModal.hidden) {
+    infoModalLastFocus = document.activeElement;
+    els.infoModal.hidden = false;
+    document.body.classList.add("modal-open");
+    selectInfoNode("input");
+    if (els.infoClose) els.infoClose.focus({ preventScroll: true });
+  }
+  setInfoTab(tab);
+  if (sectionId) {
+    requestAnimationFrame(() => focusInfoSection(sectionId));
+  }
 }
 function closeInfoModal() {
   if (!els.infoModal || els.infoModal.hidden) return;
@@ -314,10 +352,16 @@ const els = {
   infoModal: $("info-modal"),
   infoClose: $("info-close"),
   infoNodeDetail: $("info-node-detail"),
+  infoModalBody: $("info-modal-body"),
   hfMirrorModeEl: $("hf-mirror-mode"),
   clearModelCache: $("clear-model-cache"),
+  clearCacheModal: $("clear-cache-modal"),
+  clearCacheSize: $("clear-cache-size"),
+  clearCacheCancel: $("clear-cache-cancel"),
+  clearCacheConfirm: $("clear-cache-confirm"),
   modelCacheSize: $("model-cache-size"),
   installApp: $("install-app"),
+  installHelp: $("install-help"),
   pwaStatus: $("pwa-status"),
 };
 
@@ -587,6 +631,25 @@ async function deleteModelCaches() {
         req.onblocked = () => resolve();
       });
     }
+  }
+}
+async function openClearCacheConfirm() {
+  if (!els.clearCacheModal || !els.clearCacheModal.hidden) return;
+  clearCacheLastFocus = document.activeElement;
+  if (els.clearCacheSize) els.clearCacheSize.textContent = formatCacheSize(state.modelCacheBytes);
+  els.clearCacheModal.hidden = false;
+  document.body.classList.add("modal-open");
+  if (els.clearCacheCancel) els.clearCacheCancel.focus({ preventScroll: true });
+}
+function closeClearCacheConfirm({ restoreFocus = true } = {}) {
+  if (!els.clearCacheModal || els.clearCacheModal.hidden) return;
+  els.clearCacheModal.hidden = true;
+  document.body.classList.remove("modal-open");
+  if (restoreFocus) {
+    const target = clearCacheLastFocus && typeof clearCacheLastFocus.focus === "function"
+      ? clearCacheLastFocus
+      : els.clearModelCache;
+    if (target) target.focus({ preventScroll: true });
   }
 }
 async function clearModelCache() {
@@ -2453,7 +2516,7 @@ els.recordBtn.addEventListener("click", () => {
 });
 els.clearBtn.addEventListener("click", clearAll);
 els.cancelAnalysis.addEventListener("click", requestCancelAnalysis);
-els.clearModelCache.addEventListener("click", () => { void clearModelCache(); });
+els.clearModelCache.addEventListener("click", openClearCacheConfirm);
 for (const btn of els.demoButtons) {
   btn.addEventListener("click", () => { void loadDemo(btn.dataset.demo); });
 }
@@ -2577,12 +2640,31 @@ window.addEventListener("scroll", scheduleFloatingProgressSync, { passive: true 
 window.addEventListener("resize", scheduleFloatingProgressSync);
 
 /* ---------- info modal ---------- */
-if (els.helpBtn) els.helpBtn.addEventListener("click", openInfoModal);
+const INFO_TAB_IDS = ["flow", "install", "licenses"];
+if (els.helpBtn) els.helpBtn.addEventListener("click", () => openInfoModal());
+if (els.installHelp) els.installHelp.addEventListener("click", () => openInfoModal({ tab: "install", sectionId: "edge-install-help" }));
 if (els.infoClose) els.infoClose.addEventListener("click", closeInfoModal);
 if (els.infoModal) {
   els.infoModal.addEventListener("click", (ev) => {
     if (ev.target instanceof Element && ev.target.closest("[data-info-close]")) closeInfoModal();
   });
+  const infoTabs = [...els.infoModal.querySelectorAll("[role=\"tab\"][data-info-tab]")];
+  for (const tabEl of infoTabs) {
+    tabEl.addEventListener("click", () => setInfoTab(tabEl.dataset.infoTab));
+    tabEl.addEventListener("keydown", (ev) => {
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(ev.key)) return;
+      ev.preventDefault();
+      const idx = INFO_TAB_IDS.indexOf(tabEl.dataset.infoTab);
+      let nextIdx = idx;
+      if (ev.key === "Home") nextIdx = 0;
+      else if (ev.key === "End") nextIdx = INFO_TAB_IDS.length - 1;
+      else {
+        const dir = ev.key === "ArrowRight" || ev.key === "ArrowDown" ? 1 : -1;
+        nextIdx = (idx + dir + INFO_TAB_IDS.length) % INFO_TAB_IDS.length;
+      }
+      setInfoTab(INFO_TAB_IDS[nextIdx], { focusTab: true });
+    });
+  }
   for (const nodeEl of els.infoModal.querySelectorAll(".diagram-node")) {
     nodeEl.addEventListener("click", () => selectInfoNode(nodeEl.dataset.node));
     nodeEl.addEventListener("keydown", (ev) => {
@@ -2592,6 +2674,41 @@ if (els.infoModal) {
       }
     });
   }
+}
+if (els.clearCacheModal) {
+  els.clearCacheModal.addEventListener("click", (ev) => {
+    if (ev.target instanceof Element && ev.target.closest("[data-clear-cancel]")) closeClearCacheConfirm();
+  });
+  if (els.clearCacheCancel) els.clearCacheCancel.addEventListener("click", () => closeClearCacheConfirm());
+  if (els.clearCacheConfirm) {
+    els.clearCacheConfirm.addEventListener("click", () => {
+      closeClearCacheConfirm();
+      void clearModelCache();
+    });
+  }
+  window.addEventListener("keydown", (ev) => {
+    if (!els.clearCacheModal.hidden) {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        closeClearCacheConfirm();
+        return;
+      }
+      if (ev.key === "Tab") {
+        const focusable = [els.clearCacheCancel, els.clearCacheConfirm].filter((el) => el && !el.disabled);
+        if (focusable.length > 0) {
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (ev.shiftKey && (document.activeElement === first || document.activeElement === els.clearCacheModal)) {
+            ev.preventDefault();
+            last.focus();
+          } else if (!ev.shiftKey && document.activeElement === last) {
+            ev.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    }
+  });
 }
 window.addEventListener("keydown", (ev) => {
   if (!els.infoModal || els.infoModal.hidden) return;
