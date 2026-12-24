@@ -67,7 +67,7 @@
 
 ## 离线与本地应用
 
-- **Service Worker**（`web/sw.js`，缓存名 `vocal-shell-v18`）在安装时预缓存应用外壳（HTML/CSS/JS、`vendor` JS、词表/config、4 段古诗词音频、5 段抽象梗音频、3 段人声曲音频、manifest 与图标），并在 `activate` 时清理旧版外壳缓存、接管页面。
+- **Service Worker**（`web/sw.js`，缓存名 `vocal-shell-v19`）在安装时预缓存应用外壳（HTML/CSS/JS、`vendor` JS、词表/config、4 段古诗词音频、5 段抽象梗音频、3 段人声曲音频、manifest 与图标），并在 `activate` 时清理旧版外壳缓存、接管页面。
 - **安装为本地应用**：`web/manifest.webmanifest` + `web/icons/` 提供 PWA 安装信息，支持桌面/移动端独立窗口启动；页面底部按钮在支持 `beforeinstallprompt` 的浏览器中直接拉起安装提示，否则提示通过浏览器菜单安装/添加到主屏幕。帮助面板以 3 个标签页组织内容（工作流程 / 安装为本地应用 / 参考与许可证），「安装为本地应用」页合并展示 Windows Edge 与 Android Firefox 案例，包含工作流程图、Windows Edge 案例（三幅纯 HTML/SVG/CSS 重绘示意图：地址栏安装确认、已安装应用固定选项、开始菜单/任务栏启动）与 Android Firefox 案例（四个步骤的重绘示意图：三个点菜单、更多、添加应用到主屏幕、长按然后拖动图标，以及完成后桌面图标结果图），并标注为示意重绘而非系统截图。
 - **离线可用**：首次在线加载完成且模型就绪后，ONNX / Rust WASM / ORT WASM / 词表/config 均在 Cache Storage 或 IndexedDB 中，应用外壳在 Service Worker 缓存中；断网刷新、打开已安装应用、选择内置 demo 并分析均可正常工作。在线 TTS 仍需网络。
 - **COOP/COEP**：Service Worker 为同源响应补充 `Cross-Origin-Opener-Policy: same-origin`、`Cross-Origin-Embedder-Policy: require-corp` 与 `Cross-Origin-Resource-Policy: same-origin`，在 GitHub Pages 上被接管后的页面（刷新或安装启动）同样可进入 `crossOriginIsolated` 状态以启用多线程 WASM；首次未被接管的访问仍按平台原始响应运行。
@@ -116,7 +116,7 @@ vocal-project-web/
     ├── vendor/
     │   ├── ort/                 # ONNX Runtime Web 1.31.1 JS（WASM 运行时 CDN 下载）
     │   └── wasm/                # wasm.js（wasm_bg.wasm 从 HF 下载缓存）
-    ├── demo/                    # 古诗词、抽象梗与人声曲音频示例（MP3 VBR）
+    ├── demo/                    # 古诗词、抽象梗与人声曲音频示例（单声道 MP3 CBR，40–56 kbps）
     └── licenses/                # 第三方许可证文本
 ```
 

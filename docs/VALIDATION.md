@@ -2,7 +2,7 @@
 
 [返回 README](../README.md)
 
-验证环境：本地 `tools/serve.mjs`（COOP/COEP，4 线程 WASM）+ Edge/Playwright；ONNX 模型运行时下载/缓存，测试时使用本地 Range 测试源提供相同模型文件；保留 4 段古诗词合成音频、5 段抽象梗示例音频与 3 段人声曲音频（MP3 VBR，`web/demo/` 共约 0.89 MB）。
+验证环境：本地 `tools/serve.mjs`（COOP/COEP，4 线程 WASM）+ Edge/Playwright；ONNX 模型运行时下载/缓存，测试时使用本地 Range 测试源提供相同模型文件；保留 4 段古诗词合成音频、5 段抽象梗示例音频与 3 段人声曲音频（22.05 kHz 单声道 MP3 CBR，40–56 kbps，`web/demo/` 共约 0.65 MB）。
 
 ## 自动化与浏览器验证
 
