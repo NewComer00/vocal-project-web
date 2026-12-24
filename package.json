@@ -1,0 +1,9 @@
+{
+  "name": "vocal-project-web",
+  "private": true,
+  "license": "LGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="description" content="将中文音声转化为带音高参数与拼音歌词的 OpenUtau / X Studio / Synthesizer V 2 工程。" />
+  <title>虚拟歌姬中文调教小助手</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234f46e5'/%3E%3Cpath d='M14 34c5-13 8-19 11-19s5 22 9 22 7-30 11-30 6 27 10 27' fill='none' stroke='white' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <meta name="theme-color" content="#4f46e5" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="corner-github" href="https://github.com/NewComer00/vocal-project-web" target="_blank" rel="noreferrer" aria-label="GitHub 仓库" title="GitHub">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56v-2.17c-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.23-1.28-5.23-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.64 1.59.24 2.76.12 3.05.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.38-5.25 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.68.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+  </a>
+  <button id="help-btn" class="corner-help" type="button" aria-label="项目是如何工作的" title="项目是如何工作的">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.7 2.7 0 1 1 4.4 2.1c-.9.7-1.6 1.3-1.6 2.5"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+  </button>
+  <div class="corner-hf-mirror" title="HF 镜像（hf-mirror.com）">
+    <span id="hf-mirror-label" class="hf-mirror-label"><span class="hf-label-long">HF 镜像</span><span class="hf-label-short" aria-hidden="true">HF</span></span>
+    <div id="hf-mirror-mode" class="hf-mode-switch" role="radiogroup" aria-label="HF 镜像（hf-mirror.com）">
+      <label class="hf-mode-option" title="自动：按 IP 选择 Hugging Face 或 hf-mirror.com">
+        <input type="radio" name="hf-mirror-mode" value="auto" checked />
+        <span>自动</span>
+      </label>
+      <label class="hf-mode-option" title="开启：优先从 hf-mirror.com 下载，失败回退 Hugging Face">
+        <input type="radio" name="hf-mirror-mode" value="on" />
+        <span>开启</span>
+      </label>
+      <label class="hf-mode-option" title="关闭：优先从 Hugging Face 下载，失败回退 hf-mirror.com">
+        <input type="radio" name="hf-mirror-mode" value="off" />
+        <span>关闭</span>
+      </label>
+    </div>
+  </div>
+  <header class="hero">
+    <div class="badges" aria-label="technology">
+      <span class="badge">PinyinASR INT8</span>
+      <span class="badge">GAME INT8 DQ</span>
+      <span class="badge">RMVPE + SwiftF0</span>
+      <span class="badge">OpenUtau · X Studio · SynthV 2</span>
+    </div>
+    <h1>虚拟歌姬<span class="accent">中文调教</span>小助手</h1>
+    <p class="hero-desc">将<span class="accent">中文音声</span>转化为带<span class="accent">音高参数</span>与<span class="accent">拼音歌词</span>的 OpenUtau / X Studio / Synthesizer V 2 工程。</p>
+    <div class="pills">
+      <span class="pill">除TTS语音合成外，所有数据均不会离开您的浏览器</span>
+    </div>
+    <p class="reference-line">
+      参考：
+      <a href="https://github.com/SoulMelody/LibreSVIP" target="_blank" rel="noreferrer">LibreSVIP</a>
+      ·
+      <a href="https://github.com/sdercolin/utaformatix3" target="_blank" rel="noreferrer">UtaFormatix3</a>
+      ·
+      <a href="https://github.com/openvpi/GAME" target="_blank" rel="noreferrer">GAME</a>
+      ·
+      <a href="https://huggingface.co/NewComer00/GAME-quant" target="_blank" rel="noreferrer">GAME 量化模型</a>
+      ·
+      <a href="https://github.com/Xiantaidu/PinyinASR" target="_blank" rel="noreferrer">PinyinASR</a>
+      ·
+      <a href="https://huggingface.co/NewComer00/PinyinASR-quant" target="_blank" rel="noreferrer">PinyinASR 量化模型</a>
+      ·
+      <a href="https://huggingface.co/NewComer00/rmvpe-quant" target="_blank" rel="noreferrer">RMVPE 量化模型</a>
+    </p>
+  </header>
+
+  <main class="layout">
+    <section class="card status-card" aria-labelledby="status-heading">
+      <div class="card-head">
+        <h2 id="status-heading">状态</h2>
+        <span id="status-badge" class="status-badge">加载中</span>
+      </div>
+      <div class="card-body">
+        <div id="status-row" class="status-row">
+          <span class="dot" id="status-dot"></span>
+          <span id="status-title">正在加载模型…</span>
+          <button id="cancel-analysis" class="btn outline small cancel-analysis-btn" type="button" title="取消当前分析；模型保持加载" hidden>取消分析</button>
+        </div>
+        <div id="status-progress-wrap" class="progress" hidden>
+          <div id="status-progress-bar" class="progress-bar" style="width: 0%"></div>
+        </div>
+        <p id="status-detail" class="muted small" hidden></p>
+        <p id="status-error" class="error-text" hidden></p>
+        <div id="stats" class="stats" hidden>
+          <div class="stat"><span class="stat-label">拼音音节</span><span id="stat-tokens" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label">MIDI 音符</span><span id="stat-notes" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label">音频时长</span><span id="stat-duration" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label" title="RMVPE + SwiftF0 音高帧">音高帧</span><span id="stat-pitch" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label">分析耗时</span><span id="stat-time" class="stat-value">–</span></div>
+          <div class="stat"><span class="stat-label">BPM / 网格</span><span id="stat-grid" class="stat-value">–</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card input-card" aria-labelledby="input-heading">
+      <div class="card-head">
+        <h2 id="input-heading">输入</h2>
+        <button id="clear-btn" class="btn outline small head-reset" type="button"><span aria-hidden="true">↺</span> 复位全部</button>
+      </div>
+      <div class="card-body">
+        <div class="demo-panel" aria-label="示例 demo">
+          <div class="demo-panel-head">
+            <span class="demo-panel-title">示例 demo</span>
+            <span class="demo-note">点击直接载入并分析</span>
+          </div>
+          <div class="demo-groups">
+            <div class="demo-group" role="group" aria-label="古诗词 demo" data-kind="poem">
+              <span class="demo-label">古诗词 demo</span>
+              <div class="demo-items">
+                <button id="demo-jingyesi" class="demo-btn" type="button" data-demo="jingyesi" disabled>静夜思·女声</button>
+                <button id="demo-chunxiao" class="demo-btn" type="button" data-demo="chunxiao" disabled>春晓·女声</button>
+                <button id="demo-xiangsi" class="demo-btn" type="button" data-demo="xiangsi" disabled>相思·男声</button>
+                <button id="demo-dengguanquelou" class="demo-btn" type="button" data-demo="dengguanquelou" disabled>登鹳雀楼·男声</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="source-tabs" role="tablist" aria-label="输入源（录音、上传音频或 TTS 合成，任选其一）">
+          <button class="source-tab active" id="tab-record" type="button" role="tab" aria-selected="true" aria-controls="panel-record" data-source="record">录音</button>
+          <span class="source-or" aria-hidden="true">或</span>
+          <button class="source-tab" id="tab-upload" type="button" role="tab" aria-selected="false" aria-controls="panel-upload" data-source="upload">上传音频</button>
+          <span class="source-or" aria-hidden="true">或</span>
+          <button class="source-tab" id="tab-tts" type="button" role="tab" aria-selected="false" aria-controls="panel-tts" data-source="tts">TTS 合成</button>
+        </div>
+
+        <div class="source-panels">
+          <div id="panel-record" class="source-panel" role="tabpanel" aria-labelledby="tab-record">
+            <div class="record-area">
+              <button id="record-btn" class="btn primary record-btn" type="button" disabled>
+                <span class="btn-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                </span>
+                <span id="record-label">开始录音</span>
+              </button>
+            </div>
+            <p class="source-hint center">点击开始录音，再次点击停止并自动分析。</p>
+          </div>
+
+          <div id="panel-upload" class="source-panel" role="tabpanel" aria-labelledby="tab-upload" hidden>
+            <div id="drop-zone" class="dropzone" tabindex="0" role="button" aria-label="上传或拖入音频文件">
+              <input id="file-input" type="file" accept="audio/*,video/*" hidden />
+              <svg class="drop-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M20 16.5A4.5 4.5 0 0 0 17.5 8h-1.1A7 7 0 1 0 4 14.9"/></svg>
+              <p>拖入音频，或 <button id="pick-file-btn" class="link-btn" type="button">选择文件</button></p>
+              <p class="hint">wav / mp3 / m4a / flac / ogg / webm，60 秒内</p>
+              <p id="file-name" class="file-name" hidden></p>
+            </div>
+          </div>
+
+          <div id="panel-tts" class="source-panel" role="tabpanel" aria-labelledby="tab-tts" hidden>
+            <div class="tts-controls">
+              <select id="tts-engine" class="text-input" aria-label="TTS 音色">
+                <optgroup label="在线语音 · Microsoft Edge TTS（国内可直连）">
+                  <option value="zh-CN-XiaoxiaoNeural" selected>女声 · 晓晓（温暖）</option>
+                  <option value="zh-CN-XiaoyiNeural">女声 · 晓伊（活泼）</option>
+                  <option value="zh-CN-YunxiNeural">男声 · 云希（阳光）</option>
+                  <option value="zh-CN-YunyangNeural">男声 · 云扬（沉稳）</option>
+                  <option value="zh-CN-YunjianNeural">男声 · 云健（激昂）</option>
+                </optgroup>
+              </select>
+              <textarea id="tts-text" class="text-input tts-input" rows="2" maxlength="500" placeholder="输入要朗读的文字，例如：床前明月光…"></textarea>
+              <div class="tts-params" aria-label="TTS 参数">
+                <label class="tts-param" for="tts-rate">
+                  <span>语速 <b id="tts-rate-value">+0%</b></span>
+                  <input id="tts-rate" type="range" min="-50" max="100" step="5" value="0" />
+                </label>
+                <label class="tts-param" for="tts-pitch">
+                  <span>音调 <b id="tts-pitch-value">+0Hz</b></span>
+                  <input id="tts-pitch" type="range" min="-50" max="50" step="5" value="0" />
+                </label>
+                <label class="tts-param" for="tts-volume">
+                  <span>音量 <b id="tts-volume-value">+0%</b></span>
+                  <input id="tts-volume" type="range" min="-50" max="50" step="5" value="0" />
+                </label>
+              </div>
+              <div class="tts-actions">
+                <button id="tts-preview-btn" class="btn outline small" type="button" disabled>试听</button>
+                <button id="tts-btn" class="btn primary small tts-btn" type="button" disabled>合成并分析</button>
+              </div>
+              <audio id="tts-audio" class="tts-audio" controls preload="metadata" hidden></audio>
+            </div>
+            <p id="tts-status" class="source-hint">可先试听，确认后填入参考文本并分析。</p>
+          </div>
+        </div>
+
+        <div class="field gt-field">
+          <label for="gt-text-input" class="field-label">参考文本（可选）</label>
+          <textarea id="gt-text-input" class="text-input gt-input" rows="2" placeholder="用于修正识别拼音；TTS 或内置 demo 会自动填入"></textarea>
+        </div>
+
+        <p class="live-settings-note"><span aria-hidden="true">⚡</span>参考文本、BPM、量化网格、工程名、升降调修改后即时生效，自动重算工程，无需重新分析或处理音频。</p>
+
+        <div class="settings-grid">
+          <div class="settings-row">
+            <div class="field compact">
+              <label for="bpm-input" class="field-label">BPM</label>
+              <input id="bpm-input" class="text-input" type="number" min="40" max="240" step="1" value="120" />
+            </div>
+            <div class="field compact">
+              <label for="grid-select" class="field-label">量化网格</label>
+              <select id="grid-select" class="text-input">
+                <option value="480">1/4 音符 (480 tick)</option>
+                <option value="240">1/8 音符 (240 tick)</option>
+                <option value="120" selected>1/16 音符 (120 tick)</option>
+                <option value="60">1/32 音符 (60 tick)</option>
+                <option value="160">1/8 三连音 (160 tick)</option>
+                <option value="80">1/16 三连音 (80 tick)</option>
+              </select>
+            </div>
+            <div class="field compact">
+              <label for="project-name" class="field-label">工程名</label>
+              <input id="project-name" class="text-input" type="text" value="vocal" maxlength="60" autocomplete="off" title="自动填写：demo 名、上传文件名、TTS 文本首句或录音时间；手动修改后在切换音频前保持" />
+            </div>
+          </div>
+          <div class="transpose-row">
+            <span class="field-label">升降调</span>
+            <div class="transpose-control">
+              <button id="transpose-down" class="transpose-btn" type="button" title="降 1 半音" aria-label="降 1 半音">♭ 降调</button>
+              <span id="transpose-status" class="transpose-status" aria-live="polite">原调</span>
+              <button id="transpose-up" class="transpose-btn" type="button" title="升 1 半音" aria-label="升 1 半音">♯ 升调</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card preview-card" aria-labelledby="preview-heading">
+      <div class="card-head">
+        <h2 id="preview-heading">预览</h2>
+        <span class="legend"><span class="legend-dot curve"></span>音高曲线 <span class="legend-dot note"></span>量化 MIDI 音符 <span class="legend-dot cont"></span>同音节连音</span>
+      </div>
+      <div class="card-body">
+        <p id="preview-empty" class="muted small">录音、上传或 TTS 后会显示预览与音高/音符可视化。</p>
+        <div id="preview-body" hidden>
+          <div id="audio-meta" class="audio-meta"></div>
+          <audio id="audio-player" controls preload="metadata"></audio>
+          <div id="subtitle-overlay" class="subtitle-overlay">等待播放…</div>
+          <div class="canvas-wrap">
+            <div class="canvas-toolbar" role="toolbar" aria-label="画布缩放与全屏">
+              <div class="canvas-axis-group" role="group" aria-label="横轴（时间）缩放">
+                <span class="canvas-axis-label">横轴</span>
+                <button id="canvas-zoom-x-out" class="canvas-tool-btn" type="button" title="缩小横轴（时间）：悬停时间轴滚轮 / Shift+滚轮 / 双指横向捏合" aria-label="横轴缩小" disabled>−</button>
+                <button id="canvas-zoom-x-in" class="canvas-tool-btn" type="button" title="放大横轴（时间）：悬停时间轴滚轮 / Shift+滚轮 / 双指横向张开" aria-label="横轴放大" disabled>＋</button>
+              </div>
+              <div class="canvas-axis-group" role="group" aria-label="纵轴（音高）缩放">
+                <span class="canvas-axis-label">纵轴</span>
+                <button id="canvas-zoom-y-out" class="canvas-tool-btn" type="button" title="缩小纵轴（音高）：悬停音高轴滚轮 / Alt+滚轮 / 双指纵向捏合" aria-label="纵轴缩小" disabled>−</button>
+                <button id="canvas-zoom-y-in" class="canvas-tool-btn" type="button" title="放大纵轴（音高）：悬停音高轴滚轮 / Alt+滚轮 / 双指纵向张开" aria-label="纵轴放大" disabled>＋</button>
+              </div>
+              <span class="canvas-toolbar-spacer" aria-hidden="true"></span>
+              <button id="canvas-reset-view" class="canvas-tool-btn" type="button" title="重置横纵视图；桌面端也可双击画布" aria-label="重置视图" disabled>⟲</button>
+              <button id="canvas-fullscreen" class="canvas-tool-btn" type="button" title="页面内全屏" aria-label="页面内全屏" disabled>⛶ 全屏</button>
+            </div>
+            <div id="canvas-stage" class="canvas-stage">
+              <canvas id="pitch-canvas" aria-label="音高曲线与量化 MIDI 音符预览"></canvas>
+              <div id="canvas-playhead" class="canvas-playhead" hidden></div>
+              <p id="canvas-empty" class="muted small canvas-empty" hidden>暂无音高/音符数据。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card result-card" aria-labelledby="result-heading">
+      <div class="card-head result-head">
+        <h2 id="result-heading">结果与导出</h2>
+        <span id="format-badge" class="status-badge" hidden>已生成</span>
+      </div>
+      <div class="card-body">
+        <p id="result-empty" class="muted small">还没有生成结果。录制、上传、TTS 或点击内置 demo 后自动分析。</p>
+        <div id="result-body" hidden>
+          <p id="text-match-summary" class="text-match-summary" hidden></p>
+          <p class="hint result-hint">
+            修改参数即时重算，无需重新处理音频；X Studio 3 导出自动保证音符 ≥ 60 ms。
+          </p>
+          <div class="export-row">
+            <button id="download-ustx" class="btn primary small" type="button" disabled>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              下载 OpenUtau 工程 (.ustx)
+            </button>
+            <button id="download-svip3" class="btn primary small" type="button" disabled>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              下载 X Studio 3 工程 (.svip3)
+            </button>
+            <button id="download-svp" class="btn primary small" type="button" disabled>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              下载 Synthesizer V 2 工程 (.svp)
+            </button>
+            <button id="download-ufdata" class="btn outline small" type="button" disabled>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              下载中间格式 UtaFormatix Data (.ufdata)
+            </button>
+          </div>
+          <div class="summary-row">
+            <span id="result-summary" class="muted small"></span>
+            <span id="result-pitch-summary" class="muted small"></span>
+          </div>
+          <div id="notes-table-wrap" class="notes-table-wrap">
+            <table class="notes-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Tick（起点–终点）</th>
+                  <th>时间 (s)</th>
+                  <th>音高</th>
+                  <th>歌词（拼音）</th>
+                  <th>置信度</th>
+                </tr>
+              </thead>
+              <tbody id="notes-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card log-card" aria-labelledby="log-heading">
+      <div class="card-head">
+        <h2 id="log-heading">日志</h2>
+      </div>
+      <div class="card-body">
+        <p id="log-empty" class="muted small">暂无日志。</p>
+        <div id="log-list" class="log-list" hidden></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>
+      参考实现：
+      <a href="https://github.com/SoulMelody/LibreSVIP" target="_blank" rel="noreferrer">LibreSVIP</a>（SVIP3/USTX 转换与 X Studio 格式）
+      ·
+      <a href="https://github.com/sdercolin/utaformatix3" target="_blank" rel="noreferrer">UtaFormatix3</a>（UtaFormatix Data 中间格式）
+      ·
+      <a href="https://github.com/openvpi/GAME" target="_blank" rel="noreferrer">GAME</a>（ONNX 音符提取）
+      ·
+      <a href="https://huggingface.co/NewComer00/GAME-quant" target="_blank" rel="noreferrer">GAME 量化模型</a>
+      ·
+      <a href="https://github.com/Xiantaidu/PinyinASR" target="_blank" rel="noreferrer">PinyinASR</a>
+      ·
+      <a href="https://github.com/lars76/swift-f0" target="_blank" rel="noreferrer">SwiftF0</a>
+      ·
+      <a href="https://huggingface.co/NewComer00/PinyinASR-quant" target="_blank" rel="noreferrer">PinyinASR 量化模型</a>
+      ·
+      <a href="https://huggingface.co/NewComer00/rmvpe-quant" target="_blank" rel="noreferrer">RMVPE 量化模型</a>
+    </p>
+    <p class="muted small">PinyinASR、GAME 量化模型与 RMVPE / SwiftF0 模型、ONNX Runtime Web、pinyin-data 及 edge-tts 的许可与归属见 README / THIRD_PARTY.md。无后端，所有音频处理均在浏览器本地完成；ONNX 模型首次使用时下载并缓存。</p>
+    <div class="footer-cache">
+      <button id="install-app" class="btn primary small install-app-btn" type="button">安装为本地应用</button>
+      <button id="clear-model-cache" class="btn destructive small" type="button">清除模型缓存</button>
+      <span id="model-cache-size" class="footer-cache-size" aria-live="polite">缓存大小：计算中…</span>
+    </div>
+    <p id="pwa-status" class="footer-cache-size footer-pwa-status" hidden></p>
+  </footer>
+
+  <div id="info-modal" class="info-modal" hidden role="dialog" aria-modal="true" aria-labelledby="info-modal-title">
+    <div class="info-modal-backdrop" data-info-close></div>
+    <div class="info-modal-card" role="document">
+      <div class="info-modal-head">
+        <div>
+          <p class="info-kicker">虚拟歌姬中文调教小助手</p>
+          <h2 id="info-modal-title">项目是如何工作的<span class="info-title-sub">（交互式动态系统框图）</span></h2>
+        </div>
+        <button id="info-close" class="info-close" type="button" aria-label="关闭说明">✕</button>
+      </div>
+      <div class="info-modal-body">
+        <p class="info-intro">从一段中文音声到可直接打开的歌声合成工程，整条流水线都在浏览器本地完成。点击框图中的任意模块查看说明；流动的虚线表示数据流向。</p>
+        <div class="diagram-shell">
+          <div class="diagram-topline"><span>交互式流水线</span><span class="diagram-hint">点击任意模块查看细节</span></div>
+          <div class="diagram-scroll">
+            <svg class="pipeline-diagram" viewBox="0 0 1000 455" role="group" aria-label="项目处理流程系统框图">
+              <defs>
+                <marker id="diagram-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="currentColor"/></marker>
+              </defs>
+              <g class="diagram-edges">
+                <path id="edge-a-b" class="flow-edge" d="M200 202 C220 202 220 88 240 88" marker-end="url(#diagram-arrow)"/>
+                <path id="edge-a-game" class="flow-edge alt" d="M200 242 C226 242 214 366 240 366" marker-end="url(#diagram-arrow)"/>
+                <path id="edge-a-pitch" class="flow-edge aux" d="M111 158 V14 H624 V28" marker-end="url(#diagram-arrow)"/>
+                <path id="edge-b-build" class="flow-edge" d="M358 148 V246 H570 V306" marker-end="url(#diagram-arrow)"/>
+                <path id="edge-c-build" class="flow-edge" d="M660 148 V306" marker-end="url(#diagram-arrow)"/>
+                <path id="edge-game-build" class="flow-edge" d="M476 366 H506" marker-end="url(#diagram-arrow)"/>
+                <path id="edge-build-export" class="flow-edge" d="M742 366 C772 366 766 242 796 242" marker-end="url(#diagram-arrow)"/>
+              </g>
+              <g class="diagram-edge-labels" aria-hidden="true">
+                <text x="237" y="142" text-anchor="end">16 kHz</text>
+                <text x="237" y="314" text-anchor="end">44.1 kHz</text>
+                <text x="330" y="10">16 kHz 音频</text>
+                <text x="384" y="238">拼音 tokens</text>
+                <text x="672" y="230">F0 曲线</text>
+                <text x="491" y="358" text-anchor="middle">音符</text>
+                <text x="753" y="350">IR</text>
+              </g>
+            <g class="diagram-node active" data-node="input" tabindex="0" role="button" aria-label="输入与解码">
+              <rect x="22" y="158" width="178" height="126" rx="16"/>
+              <text class="node-num" x="40" y="180">01 · INPUT</text>
+              <text class="node-title" x="40" y="207">输入与解码</text>
+              <text class="node-sub" x="40" y="230">录音 / 上传 / TTS</text>
+              <text class="node-sub" x="40" y="249">16 kHz · 44.1 kHz</text>
+            </g>
+            <g class="diagram-node" data-node="asr" tabindex="0" role="button" aria-label="拼音识别与参考文本">
+              <rect x="240" y="28" width="236" height="120" rx="16"/>
+              <text class="node-num" x="258" y="50">02 · PINYIN</text>
+              <text class="node-title" x="258" y="77">拼音识别</text>
+              <text class="node-sub" x="258" y="99">PinyinASR INT8 + refine</text>
+              <text class="node-sub" x="258" y="117">参考文本对齐与修正</text>
+            </g>
+            <g class="diagram-node" data-node="pitch" tabindex="0" role="button" aria-label="混合音高提取">
+              <rect x="506" y="28" width="236" height="120" rx="16"/>
+              <text class="node-num" x="524" y="50">03 · PITCH</text>
+              <text class="node-title" x="524" y="77">音高提取</text>
+              <text class="node-sub" x="524" y="99">RMVPE + SwiftF0 融合</text>
+              <text class="node-sub" x="524" y="117">Hampel 清理 · 5 tick</text>
+            </g>
+            <g class="diagram-node" data-node="game" tabindex="0" role="button" aria-label="GAME 音符提取">
+              <rect x="240" y="306" width="236" height="120" rx="16"/>
+              <text class="node-num" x="258" y="328">04 · NOTES</text>
+              <text class="node-title" x="258" y="355">GAME 音符提取</text>
+              <text class="node-sub" x="258" y="377">encoder / segmenter</text>
+              <text class="node-sub" x="258" y="395">estimator · INT8 DQ</text>
+            </g>
+            <g class="diagram-node" data-node="build" tabindex="0" role="button" aria-label="对齐与构建">
+              <rect x="506" y="306" width="236" height="120" rx="16"/>
+              <text class="node-num" x="524" y="328">05 · BUILD</text>
+              <text class="node-title" x="524" y="355">对齐与构建</text>
+              <text class="node-sub" x="524" y="377">DP 拼音对齐 · 连音</text>
+              <text class="node-sub" x="524" y="395">IR / 音高曲线 / 升降调</text>
+            </g>
+            <g class="diagram-node" data-node="export" tabindex="0" role="button" aria-label="多格式工程导出">
+              <rect x="796" y="158" width="182" height="126" rx="16"/>
+              <text class="node-num" x="814" y="180">06 · EXPORT</text>
+              <text class="node-title" x="814" y="207">工程导出</text>
+              <text class="node-sub" x="814" y="230">OpenUtau · X Studio</text>
+              <text class="node-sub" x="814" y="249">SynthV 2 · UData</text>
+            </g>
+            </svg>
+          </div>
+          <div id="info-node-detail" class="node-detail" aria-live="polite"></div>
+        </div>
+        <section class="info-section" aria-labelledby="info-refs-title">
+          <div class="info-section-head">
+            <h3 id="info-refs-title">参考项目与许可证</h3>
+            <span class="license-summary">LGPL-3.0-or-later · Apache-2.0 · MIT</span>
+          </div>
+          <div class="license-grid">
+          <article class="license-card">
+            <div class="license-card-head"><a href="https://github.com/Xiantaidu/PinyinASR" target="_blank" rel="noreferrer">PinyinASR</a><span class="license-badge apache">Apache-2.0</span></div>
+            <p>无调拼音 CTC 识别模型（量化权重 <a href="https://huggingface.co/NewComer00/PinyinASR-quant" target="_blank" rel="noreferrer">NewComer00/PinyinASR-quant</a>，运行时按右上角 HF 镜像三态开关下载并校验 SHA-256）。</p>
+            <a class="license-link" href="./licenses/PinyinASR-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+          </article>
+          <article class="license-card">
+            <div class="license-card-head"><a href="https://github.com/openvpi/GAME" target="_blank" rel="noreferrer">GAME</a><span class="license-badge mit">MIT</span></div>
+            <p>Generative Adaptive MIDI Extractor：v1.0.3 small ONNX 经 INT8 per-channel DQ 量化（<a href="https://huggingface.co/NewComer00/GAME-quant" target="_blank" rel="noreferrer">NewComer00/GAME-quant</a>，encoder / segmenter / estimator 共 14.85 MB，运行时从 Hugging Face / hf-mirror 下载并缓存）与 Slicer 静音切段算法（浏览器端前端推理）。</p>
+            <a class="license-link" href="./licenses/GAME-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+          </article>
+          <article class="license-card">
+            <div class="license-card-head"><a href="https://github.com/lj1995/VoiceConversionWebUI" target="_blank" rel="noreferrer">RMVPE</a><span class="license-badge mit">MIT</span></div>
+            <p>音高提取分支（量化模型 <a href="https://huggingface.co/NewComer00/rmvpe-quant" target="_blank" rel="noreferrer">NewComer00/rmvpe-quant</a>，W4/W8 9 MB，运行时从 Hugging Face / hf-mirror 下载并缓存）。</p>
+            <a class="license-link" href="./licenses/RMVPE-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+          </article>
+          <article class="license-card">
+            <div class="license-card-head"><a href="https://github.com/lars76/swift-f0" target="_blank" rel="noreferrer">SwiftF0</a><span class="license-badge mit">MIT</span></div>
+            <p>轻量 F0 估计分支（390 KB ONNX，运行时优先从 jsDelivr 下载并缓存，失败回退 GitHub Raw），与 RMVPE 融合生成目标音高曲线。</p>
+            <a class="license-link" href="./licenses/SwiftF0-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+          </article>
+          <article class="license-card">
+            <div class="license-card-head"><a href="https://github.com/NewComer00/expressive" target="_blank" rel="noreferrer">expressive-web</a><span class="license-badge mit">MIT</span></div>
+            <p>RMVPE mel/decode、SwiftF0 前处理与时间戳、混合音高融合的 Rust/WASM 核心（<code>wasm/</code>）。</p>
+            <a class="license-link" href="./licenses/expressive-web-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+          </article>
+          <article class="license-card">
+            <div class="license-card-head"><a href="https://github.com/microsoft/onnxruntime" target="_blank" rel="noreferrer">ONNX Runtime Web</a><span class="license-badge mit">MIT</span></div>
+            <p>浏览器端 WASM 推理运行时（1.31.1，<code>ort/</code>），执行 PinyinASR、GAME、RMVPE 与 SwiftF0 ONNX 模型。</p>
+            <a class="license-link" href="./licenses/ONNXRuntime-MIT.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+          </article>
+          <article class="license-card">
+            <div class="license-card-head"><a href="https://github.com/mozillazg/pinyin-data" target="_blank" rel="noreferrer">pinyin-data</a><span class="license-badge mit">MIT</span></div>
+            <p>汉字→无调拼音多音字词典（生成 <code>pinyin_dict.js</code>），用于参考文本对齐与拼音修正。</p>
+            <a class="license-link" href="./licenses/pinyin-data-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+          </article>
+          <article class="license-card">
+            <div class="license-card-head"><a href="https://github.com/rany2/edge-tts" target="_blank" rel="noreferrer">edge-tts</a><span class="license-badge lgpl">LGPLv3</span></div>
+            <p>浏览器端 Edge TTS WebSocket 协议与 <code>Sec-MS-GEC</code> 生成逻辑移植来源；仅在线 TTS 合成时使用。</p>
+            <a class="license-link" href="./licenses/edge-tts-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+          </article>
+          <article class="license-card">
+            <div class="license-card-head"><a href="https://github.com/SoulMelody/LibreSVIP" target="_blank" rel="noreferrer">LibreSVIP</a><span class="license-badge mit">MIT</span></div>
+            <p>X Studio 3 <code>.svip3</code> protobuf、OpenUtau <code>.ustx</code>、UtaFormatix Data 与 Synthesizer V Studio 2 <code>.svp</code> 格式参考。</p>
+            <a class="license-link" href="./licenses/LibreSVIP-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+          </article>
+          <article class="license-card">
+            <div class="license-card-head"><a href="https://github.com/sdercolin/utaformatix3" target="_blank" rel="noreferrer">UtaFormatix3</a><span class="license-badge apache">Apache-2.0</span></div>
+            <p>UtaFormatix Data（<code>.ufdata</code>）JSON 结构、绝对音高曲线语义、OpenUtau USTX 约定参考。</p>
+            <a class="license-link" href="./licenses/UtaFormatix3-LICENSE.md" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+          </article>
+          <article class="license-card">
+            <div class="license-card-head"><a href="https://github.com/openutau/OpenUtau" target="_blank" rel="noreferrer">OpenUtau</a><span class="license-badge mit">MIT</span></div>
+            <p>USTX 0.6 字段、拼音歌词约定、<code>snap_first</code> 连音吸附与 <code>pitd</code> 音高曲线行为参考。</p>
+            <a class="license-link" href="./licenses/OpenUtau-LICENSE.txt" target="_blank" rel="noreferrer">许可证文本 ↗</a>
+          </article>
+          </div>
+          <p class="info-footnote">本项目代码采用 GNU LGPL v3.0 或更高版本（LGPL-3.0-or-later，Copyright © 2025 NewComer00），完整许可证文本见仓库 <code>LICENSE</code>；第三方组件保留各自许可，归属见 <code>THIRD_PARTY.md</code> 与 <code>licenses/</code>。Synthesizer V Studio 2 仅作为工程格式与兼容性参考，不包含其代码或声库。</p>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="floating-progress" class="floating-progress" hidden role="status" aria-live="polite">
+    <div class="floating-progress-head">
+      <span id="floating-progress-text" class="floating-progress-text">正在处理…</span>
+      <span id="floating-progress-percent" class="floating-progress-percent"></span>
+    </div>
+    <div class="floating-progress-track"><div id="floating-progress-bar" class="floating-progress-bar"></div></div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
