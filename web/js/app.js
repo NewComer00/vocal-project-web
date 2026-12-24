@@ -1,6 +1,6 @@
 // Vocal Project Web: recording/upload -> PinyinASR + hybrid pitch + GAME notes
 // -> vocal project (OpenUtau .ustx / X Studio 3 .svip3 / SynthV 2 .svp / UtaFormatix .ufdata).
-import { extractHanzi, alignTranscript, chooseReading } from "./align.js";
+import { extractHanzi, alignTranscript, chooseReading, applyContextualReadingOverrides } from "./align.js";
 import { synthesizeEdgeTts } from "./tts.js";
 import { buildVocalProject, midiToName, hzToMidi, samplePitchSplice, VOICED_CONFIDENCE_THRESHOLD } from "./project.js";
 import { irToOpenUtauUstx, irToSynthVSvp, irToUfData, irToXStudioSvip3 } from "./exporters.js";
@@ -490,7 +490,7 @@ function contextualReadings(text, pinyinPro) {
     chars.push(ch);
     readings.push(reading);
   }
-  return { chars, readings };
+  return { chars, readings: applyContextualReadingOverrides(text, readings) };
 }
 function clearAutoText() {
   if (state.gtAuto) {

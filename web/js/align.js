@@ -10,6 +10,30 @@ export function extractHanzi(text) {
   return out;
 }
 
+const STRUCTURAL_DE_MODIFIERS = new Set([
+  "孤独", "轻轻", "慢慢", "静静", "悄悄", "默默", "偷偷", "匆匆", "渐渐", "稳稳",
+  "认真", "努力", "开心", "快乐", "高兴", "自由", "安静", "大声", "轻松", "缓缓",
+]);
+
+// pinyin-pro can choose lexical dì for a grammatical adverbial 地 (e.g.
+// “孤独地转”). These common modifier+地 constructions take neutral de; keep
+// 地 in noun phrases such as “地上” on the library's lexical reading.
+export function applyContextualReadingOverrides(text, readings) {
+  const chars = [...String(text || "")];
+  const result = Array.from(readings || [], (reading) => String(reading || "").toLowerCase().replace(/ü/g, "v"));
+  if (result.length !== extractHanzi(text).length) return result;
+  let hanIndex = 0;
+  for (let i = 0; i < chars.length; i++) {
+    if (!/\p{Script=Han}/u.test(chars[i])) continue;
+    if (chars[i] === "地" && /\p{Script=Han}/u.test(chars[i + 1] || "")) {
+      const modifier = chars.slice(Math.max(0, i - 2), i).join("");
+      if (STRUCTURAL_DE_MODIFIERS.has(modifier)) result[hanIndex] = "de";
+    }
+    hanIndex++;
+  }
+  return result;
+}
+
 // Sequence alignment with edit distance:
 //   exact reading match = 0, paired but different pinyin = 9,
 //   unmatched char or token = 10.

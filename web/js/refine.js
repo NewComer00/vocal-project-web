@@ -7,6 +7,8 @@
 //   - first/last syllables use the energy-rise onset / energy-decay offset.
 // All analysis frames are 10 ms (160 samples at 16 kHz), RMS window 25 ms.
 
+import { alignTokensToGameNotes } from "./project.js";
+
 export const ENERGY_HOP = 160;
 export const ENERGY_DT = ENERGY_HOP / 16000;
 export const ENERGY_WIN = 400;
@@ -215,4 +217,306 @@ export function refineTokenBoundaries(pcm, raw, duration, opts = {}) {
     ends[k] = en;
   }
   return { starts, ends, onsetMode, activeThresh, medianRatio };
+}
+
+const MFCC_FFT_SIZE = 512;
+const MFCC_WINDOW_SIZE = 400;
+const MFCC_MEL_BANDS = 26;
+const MFCC_COEFFICIENTS = 13;
+const melFilterCache = new Map();
+function hzToMel(hz) { return 2595 * Math.log10(1 + hz / 700); }
+function melToHz(mel) { return 700 * (10 ** (mel / 2595) - 1); }
+function getMelFilters(sampleRate) {
+  if (melFilterCache.has(sampleRate)) return melFilterCache.get(sampleRate);
+  const maxMel = hzToMel(sampleRate / 2);
+  const points = Array.from({ length: MFCC_MEL_BANDS + 2 }, (_, i) =>
+    melToHz((maxMel * i) / (MFCC_MEL_BANDS + 1)));
+  const filters = [];
+  for (let band = 0; band < MFCC_MEL_BANDS; band++) {
+    const left = points[band];
+    const center = points[band + 1];
+    const right = points[band + 2];
+    const bins = [];
+    for (let k = 0; k <= MFCC_FFT_SIZE / 2; k++) {
+      const hz = (k * sampleRate) / MFCC_FFT_SIZE;
+      const weight = hz <= center
+        ? (hz - left) / Math.max(1e-9, center - left)
+        : (right - hz) / Math.max(1e-9, right - center);
+      if (weight > 0) bins.push([k, weight]);
+    }
+    filters.push(bins);
+  }
+  melFilterCache.set(sampleRate, filters);
+  return filters;
+}
+function fftPower(real, imag) {
+  const n = real.length;
+  let j = 0;
+  for (let i = 1; i < n; i++) {
+    let bit = n >> 1;
+    while (j & bit) { j ^= bit; bit >>= 1; }
+    j ^= bit;
+    if (i < j) {
+      [real[i], real[j]] = [real[j], real[i]];
+      [imag[i], imag[j]] = [imag[j], imag[i]];
+    }
+  }
+  for (let size = 2; size <= n; size <<= 1) {
+    const angle = (-2 * Math.PI) / size;
+    const half = size >> 1;
+    const stepR = Math.cos(angle);
+    const stepI = Math.sin(angle);
+    for (let base = 0; base < n; base += size) {
+      let wr = 1;
+      let wi = 0;
+      for (let k = 0; k < half; k++) {
+        const even = base + k;
+        const odd = even + half;
+        const tr = wr * real[odd] - wi * imag[odd];
+        const ti = wr * imag[odd] + wi * real[odd];
+        real[odd] = real[even] - tr;
+        imag[odd] = imag[even] - ti;
+        real[even] += tr;
+        imag[even] += ti;
+        const nextWr = wr * stepR - wi * stepI;
+        wi = wr * stepI + wi * stepR;
+        wr = nextWr;
+      }
+    }
+  }
+  const power = new Float64Array(n / 2 + 1);
+  for (let k = 0; k < power.length; k++) power[k] = real[k] * real[k] + imag[k] * imag[k];
+  return power;
+}
+function median(values) {
+  if (!values.length) return 0;
+  const sorted = values.slice().sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+// Expressive-style MFCC velocity: short-time log-mel cepstra followed by a
+// normalized first derivative. Sharp phonetic transitions stand out even when
+// RMS energy remains high during legato singing.
+export function computeMfccVelocity(pcm, sampleRate = 16000) {
+  const hop = Math.round((ENERGY_HOP * sampleRate) / 16000);
+  const frames = Math.max(1, Math.ceil(pcm.length / hop));
+  const filters = getMelFilters(sampleRate);
+  const real = new Float64Array(MFCC_FFT_SIZE);
+  const imag = new Float64Array(MFCC_FFT_SIZE);
+  const mfcc = Array.from({ length: MFCC_COEFFICIENTS }, () => new Float64Array(frames));
+  const dct = Array.from({ length: MFCC_COEFFICIENTS }, (_, c) =>
+    Float64Array.from({ length: MFCC_MEL_BANDS }, (_, b) =>
+      Math.cos((Math.PI * c * (b + 0.5)) / MFCC_MEL_BANDS)));
+  const half = MFCC_WINDOW_SIZE >> 1;
+  for (let frame = 0; frame < frames; frame++) {
+    real.fill(0);
+    imag.fill(0);
+    const center = frame * hop;
+    for (let i = 0; i < MFCC_WINDOW_SIZE; i++) {
+      const sampleIndex = center + i - half;
+      const sample = sampleIndex >= 0 && sampleIndex < pcm.length ? pcm[sampleIndex] : 0;
+      const window = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (MFCC_WINDOW_SIZE - 1));
+      real[i] = sample * window;
+    }
+    const power = fftPower(real, imag);
+    const logMel = new Float64Array(MFCC_MEL_BANDS);
+    for (let band = 0; band < MFCC_MEL_BANDS; band++) {
+      let sum = 0;
+      for (const [bin, weight] of filters[band]) sum += power[bin] * weight;
+      logMel[band] = Math.log(Math.max(sum, 1e-12));
+    }
+    for (let c = 0; c < MFCC_COEFFICIENTS; c++) {
+      let value = 0;
+      for (let b = 0; b < MFCC_MEL_BANDS; b++) value += logMel[b] * dct[c][b];
+      mfcc[c][frame] = value;
+    }
+  }
+  const delta = Array.from({ length: MFCC_COEFFICIENTS }, () => new Float64Array(frames));
+  for (let c = 0; c < MFCC_COEFFICIENTS; c++) {
+    const values = mfcc[c];
+    let mean = 0;
+    for (let i = 0; i < frames; i++) mean += values[i];
+    mean /= frames;
+    let variance = 0;
+    for (let i = 0; i < frames; i++) variance += (values[i] - mean) ** 2;
+    const scale = Math.max(1e-3, Math.sqrt(variance / Math.max(1, frames)));
+    for (let i = 0; i < frames; i++) {
+      const left = values[Math.max(0, i - 1)];
+      const right = values[Math.min(frames - 1, i + 1)];
+      delta[c][i] = (right - left) / (2 * scale);
+    }
+  }
+  const velocity = new Float32Array(frames);
+  for (let i = 0; i < frames; i++) {
+    let sum = 0;
+    for (let c = 0; c < MFCC_COEFFICIENTS; c++) sum += delta[c][i] ** 2;
+    velocity[i] = Math.sqrt(sum / MFCC_COEFFICIENTS);
+  }
+  const smoothed = new Float32Array(frames);
+  for (let i = 0; i < frames; i++) {
+    smoothed[i] = (velocity[Math.max(0, i - 1)] + 2 * velocity[i] + velocity[Math.min(frames - 1, i + 1)]) / 4;
+  }
+  return smoothed;
+}
+
+// Refine only suspicious continuous-singing boundaries. The existing RMS
+// boundary remains the fallback and handles true pauses; MFCC velocity is used
+// only when a reliable GAME nucleus begins substantially later, and a salient
+// phonetic transition occurs before that nucleus. The median lead from already
+// concordant boundaries prevents forcing consonants onto note onsets.
+export function refineSyllableBoundaries(pcm, tokens, duration, gameNotes = [], opts = {}) {
+  const baseline = refineTokenBoundaries(pcm, tokens, duration, opts);
+  const initialTokens = tokens.map((token, index) => ({
+    ...token,
+    start: baseline.starts[index],
+    end: baseline.ends[index],
+  }));
+  if (tokens.length < 2 || !gameNotes.length) {
+    return { tokens: initialTokens, adjustments: [], baseline };
+  }
+  return refineSyllableBoundariesFromFeatures({
+    tokens: initialTokens,
+    duration,
+    gameNotes,
+    baseline,
+    mfccVelocity: computeMfccVelocity(pcm),
+    energyEnvelope: computeEnergyEnvelope(pcm, 16000),
+    opts,
+  });
+}
+
+// Feature-injection entry point keeps demo regressions deterministic and lets
+// tests reuse acoustic features captured from the bundled audio assets.
+export function refineSyllableBoundariesFromFeatures({
+  tokens = [], duration = 0, gameNotes = [], baseline = null,
+  mfccVelocity = [], energyEnvelope = [], opts = {},
+} = {}) {
+  const base = baseline || {
+    starts: tokens.map((token) => token.start),
+    ends: tokens.map((token) => token.end),
+  };
+  const refined = tokens.map((token, index) => ({
+    ...token,
+    start: base.starts[index],
+    end: base.ends[index],
+  }));
+  const adjustments = [];
+  if (tokens.length < 2 || !gameNotes.length || !mfccVelocity.length || !energyEnvelope.length) {
+    return { tokens: refined, adjustments, baseline: base };
+  }
+
+  const novelty = mfccVelocity instanceof Float32Array ? mfccVelocity : Float32Array.from(mfccVelocity);
+  const energy = energyEnvelope instanceof Float32Array ? energyEnvelope : Float32Array.from(energyEnvelope);
+  const notes = gameNotes.slice().sort((a, b) => a.onset - b.onset || a.offset - b.offset);
+  const assignments = alignTokensToGameNotes(refined, notes);
+  const noteStarts = assignments.map((indices) => indices.length ? Number(notes[indices[0]].onset) : null);
+  const leadSamples = [];
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const boundary = base.ends[i];
+    const nextStart = base.starts[i + 1];
+    const noteStart = noteStarts[i + 1];
+    const peakGap = Number(tokens[i + 1].peakStart) - Number(tokens[i].peakStart);
+    const lead = noteStart === null ? NaN : noteStart - boundary;
+    if (nextStart - boundary <= 0.03 && Number.isFinite(lead)
+      && Math.abs(lead) <= 0.12 && peakGap > 0.05 && peakGap < 0.9) {
+      leadSamples.push(lead);
+    }
+  }
+  const estimatedLead = Math.max(0, Math.min(0.12, median(leadSamples) || 0.04));
+  const dt = ENERGY_DT;
+  const peakIndex = (time) => Math.max(0, Math.min(novelty.length - 1, Math.round(time / dt)));
+  const minAnchorDifference = opts.minAnchorDifference ?? 0.08;
+  const maxAnchorDifference = opts.maxAnchorDifference ?? 0.35;
+  const minNoveltyZ = opts.minNoveltyZ ?? 0.35;
+  const maxCorrection = opts.maxCorrection ?? 0.30;
+
+  for (let i = 0; i < tokens.length - 1; i++) {
+    const boundary = base.ends[i];
+    const nextStart = base.starts[i + 1];
+    const noteStart = noteStarts[i + 1];
+    const peakL = Number(tokens[i].peakStart);
+    const peakR = Number(tokens[i + 1].peakStart);
+    const peakGap = peakR - peakL;
+    if (nextStart - boundary > 0.03 || noteStart === null || !Number.isFinite(peakGap)) continue;
+    const anchorDifference = noteStart - boundary;
+    const ctcMidpoint = (peakL + peakR) / 2;
+    // Do not perturb boundaries already supported by a real RMS valley. The
+    // risky cases are the midpoint fallbacks used for shallow/legato spans.
+    if (anchorDifference < minAnchorDifference || anchorDifference > maxAnchorDifference
+      || Math.abs(boundary - ctcMidpoint) > 0.025 || peakGap < 0.12 || peakGap > 0.9) continue;
+    const valleyLo = peakIndex(Math.max(0, boundary - 0.05));
+    const valleyHi = peakIndex(Math.min(duration, boundary + 0.05));
+    let valley = valleyLo;
+    for (let frame = valleyLo + 1; frame <= valleyHi; frame++) {
+      if (energy[frame] < energy[valley]) valley = frame;
+    }
+    const localEnergy = Array.from(energy.subarray(
+      peakIndex(Math.max(0, boundary - 0.15)),
+      peakIndex(Math.min(duration, boundary + 0.15)) + 1,
+    ));
+    const hasStrongRmsValley = Math.abs(valley * dt - boundary) <= 0.025
+      && energy[valley] <= median(localEnergy) * 0.88;
+    if (hasStrongRmsValley) continue;
+
+    const target = noteStart - estimatedLead;
+    const loTime = Math.max(boundary - 0.04, peakL + 0.2 * peakGap);
+    const hiTime = Math.min(noteStart - 0.02, Math.max(boundary, target) + 0.03, peakR - 0.01);
+    const lo = peakIndex(loTime);
+    const hi = peakIndex(hiTime);
+    if (hi - lo < 2) continue;
+
+    const contextLo = peakIndex(Math.max(0, loTime - 0.10));
+    const contextHi = peakIndex(Math.min(duration, hiTime + 0.10));
+    const context = Array.from(novelty.subarray(contextLo, contextHi + 1));
+    const center = median(context);
+    const mad = Math.max(0.2, 1.4826 * median(context.map((value) => Math.abs(value - center))));
+    const peaks = [];
+    for (let frame = lo + 1; frame < hi; frame++) {
+      if (novelty[frame] >= novelty[frame - 1] && novelty[frame] >= novelty[frame + 1]) {
+        const z = (novelty[frame] - center) / mad;
+        if (z >= minNoveltyZ) peaks.push({ frame, time: frame * dt, strength: z, source: "mfcc" });
+      }
+    }
+    // A clear MFCC transition can locate a consonant before the next note's
+    // voiced nucleus. If MFCC is weak, accept only an RMS valley immediately
+    // preceding that nucleus; otherwise retain the original CTC/RMS boundary.
+    let candidate = peaks[0] || null;
+    if (!candidate) {
+      let valley = lo;
+      for (let frame = lo + 1; frame <= hi; frame++) {
+        if (energy[frame] < energy[valley]) valley = frame;
+      }
+      const level = median(Array.from(energy.subarray(contextLo, contextHi + 1)));
+      const valleyTime = valley * dt;
+      if (valleyTime >= boundary + 0.03 && valleyTime <= noteStart - 0.02
+        && energy[valley] <= level * 0.97) {
+        candidate = {
+          frame: valley,
+          time: valleyTime,
+          strength: (level - energy[valley]) / Math.max(1e-6, level),
+          source: "rms",
+        };
+      }
+    }
+    if (!candidate) continue;
+    // First salient timbral transition is more likely to mark the next
+    // consonant than a later pitch/note attack with a stronger spectral change.
+    const correction = Math.max(-0.04, Math.min(maxCorrection, candidate.time - boundary));
+    if (correction < minAnchorDifference * 0.35) continue;
+    const adjusted = Math.max(boundary - 0.04, Math.min(noteStart - 0.02, boundary + correction * 0.85));
+    if (adjusted <= boundary + 0.02) continue;
+    refined[i].end = adjusted;
+    refined[i + 1].start = adjusted;
+    adjustments.push({
+      index: i,
+      from: boundary,
+      to: adjusted,
+      noteAnchor: noteStart,
+      cueTime: candidate.time,
+      cueStrength: candidate.strength,
+      cueSource: candidate.source,
+    });
+  }
+  return { tokens: refined, adjustments, baseline: base, estimatedLead };
 }

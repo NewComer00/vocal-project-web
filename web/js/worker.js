@@ -9,7 +9,7 @@ import initWasm, {
   swift_prepare_audio_wasm,
   swift_timestamps_wasm,
 } from "../vendor/wasm/wasm.js";
-import { refineTokenBoundaries } from "./refine.js";
+import { refineTokenBoundaries, refineSyllableBoundaries } from "./refine.js";
 import { sliceGameAudio } from "./game.js";
 import { filterGameNotes } from "./game_notes.js";
 import { retuneSkippedGameNotes } from "./game_retune.js";
@@ -985,11 +985,15 @@ self.onmessage = async (ev) => {
         if (retune.retuned.length) {
           log(`GAME 局部自动调参完成：恢复 ${retune.retuned.length} 个音节（${retune.retuned.map((r) => r.pinyin).join("、")}），共 ${retune.notes.length} 个音符`);
         }
+        const boundaryAlignment = refineSyllableBoundaries(pcm, pinyin.tokens, duration, retune.notes);
+        if (boundaryAlignment.adjustments.length) {
+          log(`拼音边界融合：${boundaryAlignment.adjustments.length} 处结合 MFCC/RMS 转折与 GAME 音符核校正`);
+        }
         const totalMs = performance.now() - t0;
         post("result", {
           id,
           cancelled: Boolean(retune.cancelled),
-          tokens: pinyin.tokens,
+          tokens: boundaryAlignment.tokens,
           gameNotes: retune.notes,
           retunedNotes,
           pitch: {

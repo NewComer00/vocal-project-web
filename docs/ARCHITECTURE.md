@@ -8,11 +8,11 @@
    - **录音 / 上传**：wav、mp3、m4a、flac、ogg、webm，解码为 16 kHz（PinyinASR / hybrid 音高）与 44.1 kHz（GAME）单声道，上限 60 秒。
    - **内置 demo**：四首公版古诗词（静夜思 / 春晓 / 相思 / 登鹳雀楼）、五段抽象梗音频（我tm莱纳 / 好果汁 / 你就是歌姬吧 / 哦齁齁齁 / 飞起来）与三首人声曲（明天会更好 / 茉莉花 / 送别），位于输入卡片顶部，一键载入并填入参考文本；音频来源与归属详见 [THIRD_PARTY.md](../THIRD_PARTY.md)。
    - **在线 TTS**：浏览器通过 WebSocket 直连 Microsoft Edge TTS（`web/js/tts.js`，含 Sec-MS-GEC 生成），支持女声/男声、语速/音调/音量、试听与复用试听音频，最多 500 字；合成后自动填入参考文本并分析。
-   - **可选参考文本**：`web/js/align.js` 对齐参考文本与拼音音节并修正识别读音（u/v 等效）；优先用 `pinyin-pro` 的上下文短语消歧决定多音字读音（如“夕阳”读 xi、“长亭”读 chang；首次使用时从 jsDelivr / unpkg 下载并校验 SHA-256 后缓存到统一资源缓存），`pinyin_dict.js` 保留为回退词典。最终歌词仍为拼音，未匹配音节保留并提示。
+   - **可选参考文本**：`web/js/align.js` 对齐参考文本与拼音音节并修正识别读音（u/v 等效）；优先用 `pinyin-pro` 的上下文短语消歧决定多音字读音（如“夕阳”读 xi、“长亭”读 chang；首次使用时从 jsDelivr / unpkg 下载并校验 SHA-256 后缓存到统一资源缓存），`pinyin_dict.js` 保留为回退词典；另对常见结构助词短语（如“孤独地转”）按语法修正为轻声 `de`，而“地上”仍读 `di`。最终歌词仍为拼音，未匹配音节保留并提示。
 
 2. **PinyinASR 识别**（`worker.js` + `refine.js`）
-   - INT8 量化 CTC 模型输出无调拼音；10 ms RMS 能量包络细化时间戳。
-   - 无能量谷的连读音节要求候选为平滑包络真实局部极小值；若落在搜索窗边缘则回退 onset/中点，避免相邻音节尾部误切。
+   - INT8 量化 CTC 模型输出无调拼音；20 ms CTC 峰值先由 10 ms RMS 能量包络估计音节区间。
+   - GAME 推理完成后，`refineSyllableBoundaries` 将单调音符分组作为发声音核参考；仅当原边界是浅包络回退中点、且下一音符核明显更晚时，才用 10 ms/25 ms log-mel MFCC 速度峰或紧邻音核的能量谷修正。真实静音间隔和明确 RMS 谷不动；无强转折证据时保持旧边界。该做法把辅音起始的声学变化和元音/音符核区分开，不把 CTC 单帧峰或 GAME 起音直接当作完整音节范围。
 
 3. **hybrid 音高提取**（Rust/WASM：`web/vendor/wasm/`）
    - RMVPE（W4/W8，9 MB）+ SwiftF0（390 KB）分别推理，按 RMVPE 置信度 <0.80、SwiftF0 ≥0.95、RMS Otsu 有声区域融合。
@@ -22,7 +22,7 @@
    - GAME v1.0.3 small ONNX 的 INT8 per-channel DQ 量化版（encoder / segmenter / estimator，共 14.85 MB），纯前端 ONNX Runtime Web 推理。
    - 按静音切段（-40 dB、最短 1000 ms、最小间隔 200 ms、最多保留 100 ms 静音、20 ms hop），逐段 encoder；segmenter 8 步 D3PM、**强制中文模式** `zh` / `language_id=4`（配置缺少 zh 直接报错）、边界阈值 0.2；estimator 阈值 0.2。
    - 音符时序按 BPM 转为 480 tick/拍（整数 tick + 防重叠，不按网格或音高线移动边界）；音高取整为 MIDI 键，±12 半音移调同时移动音符键与目标音高曲线，无需重新推理。
-   - **拼音对齐**：token 与 GAME 音符做单调动态规划对齐；一个 token 可拥有多个连续音符（后续为连音 `+` / `-`），无音符 token 计入“跳过 n 个无音符音节”。
+   - **拼音对齐**：token 与 GAME 音符做单调动态规划对齐；一个 token 可拥有多个连续音符（后续为连音 `+` / `-`），无音符 token 计入“跳过 n 个无音符音节”。边界融合使用相邻已分配音符的首音起点作为软锚点，并用邻近已对齐边界估计辅音提前量；只校正有明显 MFCC/能量转折的歧义中点，不强行把拼音时间拉到音符起点。
    - **漏检自动调参**：对未对齐 token 截取约 ≤1.6 s 的局部 44.1 kHz 音频重跑 GAME，优先 known boundaries，再逐级降低 boundary/presence 阈值及调整 radius/steps；预算为最多 24 次尝试 / 30 s，支持取消（调参中取消保留已有部分结果）。恢复的音符会拆分/裁剪重叠旧音符；仅全部候选失败才跳过。
    - 音符键来自 GAME；Canvas 与导出的绝对音高曲线来自 RMVPE+SwiftF0 融合结果（5 tick 网格，UtaFormatix Data 中 `isAbsolute: true`）。
 
@@ -67,7 +67,7 @@
 
 ## 离线与本地应用
 
-- **Service Worker**（`web/sw.js`，缓存名 `vocal-shell-v17`）在安装时预缓存应用外壳（HTML/CSS/JS、`vendor` JS、词表/config、4 段古诗词音频、5 段抽象梗音频、3 段人声曲音频、manifest 与图标），并在 `activate` 时清理旧版外壳缓存、接管页面。
+- **Service Worker**（`web/sw.js`，缓存名 `vocal-shell-v18`）在安装时预缓存应用外壳（HTML/CSS/JS、`vendor` JS、词表/config、4 段古诗词音频、5 段抽象梗音频、3 段人声曲音频、manifest 与图标），并在 `activate` 时清理旧版外壳缓存、接管页面。
 - **安装为本地应用**：`web/manifest.webmanifest` + `web/icons/` 提供 PWA 安装信息，支持桌面/移动端独立窗口启动；页面底部按钮在支持 `beforeinstallprompt` 的浏览器中直接拉起安装提示，否则提示通过浏览器菜单安装/添加到主屏幕。帮助面板以 3 个标签页组织内容（工作流程 / 安装为本地应用 / 参考与许可证），「安装为本地应用」页合并展示 Windows Edge 与 Android Firefox 案例，包含工作流程图、Windows Edge 案例（三幅纯 HTML/SVG/CSS 重绘示意图：地址栏安装确认、已安装应用固定选项、开始菜单/任务栏启动）与 Android Firefox 案例（四个步骤的重绘示意图：三个点菜单、更多、添加应用到主屏幕、长按然后拖动图标，以及完成后桌面图标结果图），并标注为示意重绘而非系统截图。
 - **离线可用**：首次在线加载完成且模型就绪后，ONNX / Rust WASM / ORT WASM / 词表/config 均在 Cache Storage 或 IndexedDB 中，应用外壳在 Service Worker 缓存中；断网刷新、打开已安装应用、选择内置 demo 并分析均可正常工作。在线 TTS 仍需网络。
 - **COOP/COEP**：Service Worker 为同源响应补充 `Cross-Origin-Opener-Policy: same-origin`、`Cross-Origin-Embedder-Policy: require-corp` 与 `Cross-Origin-Resource-Policy: same-origin`，在 GitHub Pages 上被接管后的页面（刷新或安装启动）同样可进入 `crossOriginIsolated` 状态以启用多线程 WASM；首次未被接管的访问仍按平台原始响应运行。
@@ -105,7 +105,7 @@ vocal-project-web/
     │   ├── game_retune.js       # 漏检音节局部调参（预算/取消）
     │   ├── range_download.js    # 远程大模型 Range 探测与并发下载
     │   ├── project.js           # 音符→拼音对齐、连音填充、IR 与音高曲线
-    │   ├── refine.js            # 能量包络时间戳细化
+    │   ├── refine.js            # RMS + MFCC/音符核的拼音边界细化
     │   ├── exporters.js         # USTX / SVIP3 / SVP / UFDATA 导出器
     │   ├── tts.js               # 纯前端 Edge TTS 客户端
     │   └── pinyin_dict.js       # 汉字→拼音词典（pinyin-data）

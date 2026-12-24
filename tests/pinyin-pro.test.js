@@ -24,6 +24,8 @@ test("pinyin-pro is fetched dynamically from CDN with integrity and cached", () 
   assert.match(worker, /getCandidates: PINYIN_PRO_CDN_CANDIDATES/);
   assert.match(app, /type: "load-pinyin-pro"/);
   assert.match(app, /new Blob\(\[bytes/);
+  assert.match(app, /applyContextualReadingOverrides/);
+  assert.match(app, /readings: applyContextualReadingOverrides\(text, readings\)/);
   assert.ok(!fs.existsSync(path.join(webDir, "vendor/pinyin-pro/index.js")), "pinyin-pro must not be vendored");
   const license = fs.readFileSync(path.join(webDir, "licenses/pinyin-pro-LICENSE.txt"), "utf8");
   assert.match(license, /MIT License/);
