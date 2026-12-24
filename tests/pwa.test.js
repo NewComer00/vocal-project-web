@@ -44,6 +44,10 @@ test("PWA manifest, icons, install button and service worker shell are consisten
   assert.match(appJs, /openInfoModal\(\{ tab: "install", sectionId: "edge-install-help" \}\)/);
   assert.match(appJs, /els\.clearModelCache\.addEventListener\("click", openClearCacheConfirm\)/);
   assert.match(appJs, /function openClearCacheConfirm\(/);
+  assert.match(appJs, /MFCC 转折与音符核起点/);
+  assert.match(appJs, /孤独地转.*de.*地上.*di/);
+  assert.match(appJs, /单调动态规划按起点、音符中心与区间误差分组/);
+  assert.match(html, /PinyinASR · CTC \+ RMS\/MFCC/);
   assert.match(appJs, /role=\\"tab\\"\]\[data-info-tab\]/);
 
   const manifest = JSON.parse(fs.readFileSync(path.join(webDir, "manifest.webmanifest"), "utf8"));

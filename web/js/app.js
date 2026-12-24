@@ -101,12 +101,12 @@ const INFO_NODES = {
   asr: {
     num: "02",
     title: "拼音识别与参考文本",
-    subtitle: "PinyinASR INT8 · 时间戳细化",
-    description: "在浏览器内把音频识别成无调拼音音节，并把时间戳校准到真实能量边界。",
+    subtitle: "PinyinASR INT8 · CTC / RMS / MFCC",
+    description: "在浏览器内把音频识别成无调拼音音节，并融合声学转折与音符核估计时间范围。",
     bullets: [
-      "PinyinASR INT8 ONNX 通过 ONNX Runtime Web 推理，输出无调拼音 CTC 峰值。",
-      "refine.js 使用 10 ms RMS 能量包络细化音节边界；无能量谷时使用真实局部极小值或 onset 规则。",
-      "align.js + pinyin_dict.js（pinyin-data）将参考文本的汉字读音对齐到音节并修正识别拼音。",
+      "PinyinASR INT8 ONNX 通过 ONNX Runtime Web 推理，输出无调拼音与约 20 ms 的 CTC 发射峰；发射峰只是定位锚点，不直接当作音节起止。",
+      "refine.js 先用 10 ms RMS 能量包络划界；GAME 音符分组完成后，仅对浅能量回退中点融合 MFCC 转折与音符核起点。明显 RMS 谷和静音间隔保持不动。",
+      "align.js + pinyin-pro / pinyin_dict.js 用参考文本修正读音；上下文特例会区分结构助词“孤独地转”的 de 与处所词“地上”的 di。读音修正不冒充时间强制对齐。",
       "97.9 MB 量化权重首次运行时按右上角 HF 镜像三态开关（自动 / 开启 / 关闭）从 Hugging Face 或 hf-mirror.com 下载，SHA-256 校验后缓存在浏览器。",
     ],
     files: "worker.js · refine.js · align.js · pinyin_dict.js",
@@ -144,7 +144,8 @@ const INFO_NODES = {
     subtitle: "DP 对齐 · 连音 · IR",
     description: "把拼音音节对齐到 GAME 音符，构建统一 IR，并在本地实时重算参数。",
     bullets: [
-      "单调动态规划对齐 token 与音符：一个音节可占多个连续音符，后续标为同音节连音（+ / -）。",
+      "单调动态规划按起点、音符中心与区间误差分组：一个音节可占多个连续音符，后续标为同音节连音（+ / -）。",
+      "音符起点是软锚点，不会强行取代辅音/音节边界；低证据时保留 RMS 初始边界。",
       "project.js 组装 480 PPQN 音符、绝对音高曲线、工程名、BPM 与 ±12 半音升降调。",
       "修改参考文本、BPM、网格、工程名或升降调时直接本地重算 IR，无需重新处理音频。",
       "导出时长、音高曲线与 Canvas 预览共享同一份工程数据。",
