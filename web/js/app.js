@@ -925,7 +925,7 @@ let hfMirrorMode = "auto";
 function hfMirrorModeLabel(mode = hfMirrorMode) {
   if (mode === "on") return "开启（优先 hf-mirror.com）";
   if (mode === "off") return "关闭（优先 Hugging Face）";
-  return "自动（按 IP 选择）";
+  return "自动（按 IP，查询失败用镜像）";
 }
 function readHfMirrorMode() {
   try {

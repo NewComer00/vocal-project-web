@@ -113,7 +113,7 @@ function formatSizeMB(bytes) {
 function hfMirrorModeLabel(mode = hfMirrorMode) {
   if (mode === "on") return "开启（优先 hf-mirror.com）";
   if (mode === "off") return "关闭（优先 Hugging Face）";
-  return "自动（按 IP 选择）";
+  return "自动（按 IP，查询失败用镜像）";
 }
 function setHfMirrorMode(mode) {
   if (HF_MIRROR_MODES.has(mode)) {
@@ -175,7 +175,9 @@ async function rankCandidatesByLocation(candidates) {
   const official = candidates.find((candidate) => !candidate.isMirror);
   if (!mirror || !official) return candidates;
   const country = await detectGeoCountry();
-  return country === "CN" ? [mirror, official] : [official, mirror];
+  // China mainland or failed geo lookup (null) prefers the mirror; only a
+  // confirmed non-CN country prefers Hugging Face.
+  return country && country !== "CN" ? [official, mirror] : [mirror, official];
 }
 async function resolveHuggingFaceCandidates(canonicalUrl, stage, label) {
   let candidates = huggingFaceFetchCandidates(canonicalUrl);
@@ -185,7 +187,7 @@ async function resolveHuggingFaceCandidates(canonicalUrl, stage, label) {
     if (!geoModeLogged) log("HF 镜像自动模式：查询 IP 选择下载源");
     candidates = await rankCandidatesByLocation(candidates);
     if (!geoModeLogged) {
-      log(`HF 镜像自动模式：${candidates[0].isMirror ? "优先 hf-mirror.com（中国大陆）" : "优先 Hugging Face（非中国大陆或查询失败）"}`);
+      log(`HF 镜像自动模式：${candidates[0].isMirror ? "优先 hf-mirror.com（中国大陆或查询失败）" : "优先 Hugging Face（非中国大陆）"}`);
       geoModeLogged = true;
     }
   }

@@ -10,7 +10,7 @@
 - **七首示例 golden**：`tests/demo-alignment.test.js` 覆盖四首古诗及三首人声曲；逐字拼音真值由歌词语义校订（“孤独地转”的“地”读轻声 `de`，“地上”读 `di`）；fixture 特别锁定 pinyin-pro 在前者误给 `di`、应用层结构助词规则纠正为 `de`。每段 MP3 另以 SHA-256 绑定样本。压缩 fixture 固定实际 PinyinASR/GAME 输出、音频导出的 MFCC/RMS 曲线及模型 SHA；Node 测试不下载/运行模型，并检查 fixture 模型哈希仍与 `worker.js` 配置相符。测试逐个校验读音纠正、CTC 峰/区间边界、标点停顿和 GAME 音符歌词归属。fixture 记录的未调参 GAME 快照中，《春晓》缺 `shao`、《相思》缺 `ji`、《登鹳雀楼》缺 `ri/lou`，供局部调参/跳过回归使用。
 - **并发 Range 下载**：5 个 ≥2 MB 远程模型（PinyinASR / RMVPE / GAME 三模型）各 1 次 `Range: bytes=0-1023` 探测 + 6 段连续并发下载，峰值并发 6；SwiftF0 走单流；真实 hf-mirror 探测返回 `206`、可读 `Content-Range`/`Content-Length`，且 `no-referrer` 下无 CORS 错误。所有模型大小/SHA-256 校验通过并写入 Cache Storage。
 - **统一缓存**：开启 `Disable cache` 刷新后 10 个资源全部缓存命中、无模型/WASM 网络请求；模拟 Cache Storage 不可用时 10 个资源从 IndexedDB 命中；旧版缓存不兼容，首次加载会重新下载 ONNX。
-- **HF 镜像**：自动模式模拟中国大陆选 `hf-mirror.com`、美国选 Hugging Face；开启/关闭模式不查询 IP，首选失败可回退另一源；模式持久化，缓存命中时不触发 IP 查询；桌面与 390 px 移动端布局无溢出。
+- **HF 镜像**：自动模式模拟中国大陆或 IP 查询失败时优先 `hf-mirror.com`，美国等非中国大陆地区优先 Hugging Face；开启/关闭模式不查询 IP，首选失败可回退另一源；模式持久化，缓存命中时不触发 IP 查询；桌面与 390 px 移动端布局无溢出。
 - **GAME 与 demo**：四首古诗词均成功解码、分析、无页面错误，各识别 20 个拼音音节且全部填入；新增 3 段人声曲音频（明天会更好 / 茉莉花 / 送别）已完成裁剪与 MP3 转码；漏检局部调参可恢复弱音节并拆分重叠音符。GAME INT8 DQ 与 FP32 的小型基准对比保留 117/117 音符、8/8 clip 音符数一致（详见 [GAME-quant](https://huggingface.co/NewComer00/GAME-quant)）。
 - **茉莉花音节边界**：用仓库对应 PinyinASR / GAME / RMVPE / SwiftF0 权重离线重跑；识别 32/32 个拼音音节，GAME 得 42 个音符（32 主 + 10 连音），无漏配。初版 10 ms RMS 细化的 4 个浅中点，改用 MFCC 变化或紧邻的 RMS 谷，并结合下一音符核作软证据后修正；保留真静音间隔与非中点 RMS 谷。修正前后仍为 32 个主音节、42 个音符、0 个跳过；对齐图见 [`docs/molihua-pitch-notes-pinyin.png`](molihua-pitch-notes-pinyin.png)。
 - **文本修正与 TTS**：5 个中文 Edge TTS 音色可合成；参考文本修正（如 `绿 lv←lu`、`女 nv←lu`、`旅 lv←lu`、`略 lve←yue`）与试听复用正常，无后端请求。
