@@ -762,6 +762,7 @@ function setStatus(kind, title, detail = "", extra = {}) {
   );
   els.statusDot.className = "dot " + dotCls;
   els.statusTitle.textContent = title;
+  els.statusDetail.className = "muted small";
   if (detail) {
     els.statusDetail.hidden = false;
     els.statusDetail.textContent = detail;
@@ -953,9 +954,31 @@ hfMirrorMode = readHfMirrorMode();
 syncHfMirrorUi();
 
 /* ---------- worker ---------- */
-const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+function showBrowserUnsupported(message) {
+  if (typeof window.__vocalBootFail === "function") {
+    window.__vocalBootFail(message);
+  } else {
+    window.__vocalBootFailed = true;
+    setStatus("error", "浏览器版本过低", "", { error: message });
+  }
+}
+function createDummyWorker() {
+  return { postMessage() {}, addEventListener() {}, terminate() {} };
+}
+let worker;
+if (window.__vocalBootFailed) {
+  worker = createDummyWorker();
+} else {
+  try {
+    worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+  } catch (e) {
+    showBrowserUnsupported("当前浏览器不支持 Module Worker，无法启动分析 Worker。请升级浏览器或换用最新版 Chrome / Edge / Firefox / Safari。");
+    worker = createDummyWorker();
+  }
+}
 
 worker.addEventListener("message", (ev) => {
+  if (window.__vocalBootFailed) return;
   const msg = ev.data || {};
   if (msg.type === "workerStarted") {
     log("Worker 已启动");
@@ -1025,6 +1048,7 @@ worker.addEventListener("message", (ev) => {
   }
 });
 worker.addEventListener("error", (ev) => {
+  if (window.__vocalBootFailed) return;
   const message = ev.message || "Worker 发生错误";
   for (const [, waiter] of pinyinProWaiters) waiter.reject(new Error(message));
   pinyinProWaiters.clear();
@@ -1039,7 +1063,7 @@ worker.addEventListener("error", (ev) => {
   }
   updateControls();
 });
-worker.postMessage({ type: "init", hfMirrorMode });
+if (!window.__vocalBootFailed) worker.postMessage({ type: "init", hfMirrorMode });
 
 /* ---------- controls ---------- */
 function updateRecordButton() {
@@ -2792,9 +2816,12 @@ function setupPwa() {
 setupPwa();
 
 /* ---------- initial state ---------- */
-setStatus("loading", "正在加载模型…", "准备模型组件…", { indeterminate: true });
+if (!window.__vocalBootFailed) {
+  setStatus("loading", "正在加载模型…", "准备模型组件…", { indeterminate: true });
+}
 void refreshModelCacheSize();
 updateTtsParamLabels();
 updateTransposeUI();
 updateControls();
 log("开始初始化模型");
+if (typeof window.__vocalBootMarkReady === "function") window.__vocalBootMarkReady();

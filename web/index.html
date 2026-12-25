@@ -1149,6 +1149,119 @@
     <div class="floating-progress-track"><div id="floating-progress-bar" class="floating-progress-bar"></div></div>
   </div>
 
+  <script>
+  (function () {
+    var statusBadge = document.getElementById("status-badge");
+    var statusDot = document.getElementById("status-dot");
+    var statusTitle = document.getElementById("status-title");
+    var statusDetail = document.getElementById("status-detail");
+    var statusError = document.getElementById("status-error");
+    var progressWrap = document.getElementById("status-progress-wrap");
+    var progressBar = document.getElementById("status-progress-bar");
+    var probeTimer = 0;
+    var bootTimer = 0;
+    function clearBootTimer() {
+      if (bootTimer) {
+        clearTimeout(bootTimer);
+        bootTimer = 0;
+      }
+    }
+    function fail(message) {
+      window.__vocalBootFailed = true;
+      clearBootTimer();
+      if (statusBadge) {
+        statusBadge.textContent = "错误";
+        statusBadge.className = "status-badge error";
+      }
+      if (statusDot) statusDot.className = "dot error";
+      if (statusTitle) statusTitle.textContent = "浏览器版本过低";
+      if (statusDetail) {
+        statusDetail.hidden = true;
+        statusDetail.textContent = "";
+      }
+      if (statusError) {
+        statusError.hidden = false;
+        statusError.textContent = message;
+      }
+      if (progressWrap) progressWrap.hidden = true;
+    }
+    window.__vocalBootFail = fail;
+    window.__vocalBootMarkReady = function () {
+      window.__vocalBooted = true;
+      clearBootTimer();
+    };
+    function bootTimeout() {
+      if (window.__vocalBootFailed || window.__vocalBooted) return;
+      window.__vocalBootTimedOut = true;
+      if (statusBadge) {
+        statusBadge.textContent = "加载中";
+        statusBadge.className = "status-badge busy";
+      }
+      if (statusDot) statusDot.className = "dot busy";
+      if (statusTitle) statusTitle.textContent = "仍在加载应用…";
+      if (statusDetail) {
+        statusDetail.hidden = false;
+        statusDetail.className = "small status-warning";
+        statusDetail.textContent = "网络较慢，应用脚本仍在继续加载中，请稍候片刻。首次加载完成后会缓存资源，下次打开会更快；如长时间没有进展，可尝试刷新页面。";
+      }
+      if (statusError) {
+        statusError.hidden = true;
+        statusError.textContent = "";
+      }
+      if (progressWrap) {
+        progressWrap.hidden = false;
+        if (progressBar) {
+          progressBar.style.width = "100%";
+          progressBar.style.opacity = "0.45";
+        }
+      }
+    }
+
+    var supportsModule = false;
+    try {
+      supportsModule = "noModule" in HTMLScriptElement.prototype;
+    } catch (e) {
+      supportsModule = false;
+    }
+    if (!supportsModule) {
+      fail("当前浏览器不支持 ES Module，无法运行本应用。请升级浏览器或换用最新版 Chrome / Edge / Firefox / Safari。");
+      return;
+    }
+
+    bootTimer = setTimeout(bootTimeout, 15000);
+
+    var settled = false;
+    function finish(ok) {
+      if (settled) return;
+      settled = true;
+      if (probeTimer) clearTimeout(probeTimer);
+      if (!ok) {
+        fail("当前浏览器不支持 Module Worker，无法启动分析 Worker。请升级浏览器或换用最新版 Chrome / Edge / Firefox / Safari。");
+      }
+    }
+    try {
+      if (typeof Worker === "undefined" || typeof Blob === "undefined" || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+        finish(false);
+        return;
+      }
+      var probeUrl = URL.createObjectURL(new Blob(["import.meta.url;self.postMessage(1);"], { type: "text/javascript" }));
+      var probe = new Worker(probeUrl, { type: "module" });
+      probeTimer = setTimeout(function () { finish(false); try { probe.terminate(); } catch (e) {} try { URL.revokeObjectURL(probeUrl); } catch (e) {} }, 10000);
+      probe.onmessage = function () {
+        finish(true);
+        try { probe.terminate(); } catch (e) {}
+        try { URL.revokeObjectURL(probeUrl); } catch (e) {}
+      };
+      probe.onerror = function () {
+        finish(false);
+        try { probe.terminate(); } catch (e) {}
+        try { URL.revokeObjectURL(probeUrl); } catch (e) {}
+      };
+    } catch (e) {
+      finish(false);
+    }
+  })();
+  </script>
   <script type="module" src="./js/app.js"></script>
 </body>
 </html>
