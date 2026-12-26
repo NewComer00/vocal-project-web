@@ -15,6 +15,7 @@ import { filterGameNotes } from "./game_notes.js";
 import { retuneSkippedGameNotes } from "./game_retune.js";
 import { alignTokensToGameNotes } from "./project.js";
 import { RANGE_CONCURRENCY, RANGE_MIN_SIZE, probeRangeOrFullResponse, downloadRangeBytes } from "./range_download.js";
+import { shiftToWav } from "./pitch_shift.js";
 
 const SAMPLE_RATE = 16000;
 const MAX_DURATION_SECONDS = 60;
@@ -90,8 +91,8 @@ let initPromise = null;
 let wasmReady = false;
 let activeAnalysis = null;
 
-function post(type, payload = {}) {
-  self.postMessage({ type, ...payload });
+function post(type, payload = {}, transfer = []) {
+  self.postMessage({ type, ...payload }, transfer);
 }
 function progress(stage, message, loaded = 0, total = 0) {
   post("progress", { stage, message, loaded, total });
@@ -913,6 +914,18 @@ self.onmessage = async (ev) => {
         post("pinyin-pro", { id, bytes });
       } catch (e) {
         post("pinyin-pro", { id, error: errMsg(e) });
+      }
+      return;
+    }
+    if (type === "pitch-shift") {
+      try {
+        const pcm = msg.pcm instanceof Float32Array ? msg.pcm : new Float32Array(msg.pcm || []);
+        const transpose = Number(msg.transpose) || 0;
+        const sampleRate = Number(msg.sampleRate) || 44100;
+        const wav = shiftToWav(pcm, sampleRate, transpose);
+        post("pitch-shift", { id, transpose, wav }, [wav]);
+      } catch (e) {
+        post("pitch-shift", { id, error: errMsg(e) });
       }
       return;
     }

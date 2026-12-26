@@ -380,6 +380,12 @@ const state = {
   chunks: [],
   lastRecordSec: 0,
   audioUrl: null,
+  audioPlaybackTranspose: 0,
+  audioEpoch: 0,
+  pitchShiftCache: new Map(),
+  pitchShiftInFlight: new Map(),
+  pitchShiftToken: 0,
+  playbackResumePending: false,
   audioName: "",
   audioSize: 0,
   projectNameTouched: false,
@@ -427,6 +433,29 @@ function loadPinyinDict() {
   if (!pinyinDictPromise) pinyinDictPromise = import("./pinyin_dict.js").then((m) => m.PINYIN_DICT);
   return pinyinDictPromise;
 }
+const pitchShiftWaiters = new Map();
+let pitchShiftRequestSeq = 0;
+function requestPitchShift(transpose, pcm) {
+  return new Promise((resolve, reject) => {
+    if (!pcm || !pcm.length) {
+      reject(new Error("缺少音频数据，无法生成升降调试听"));
+      return;
+    }
+    const id = ++pitchShiftRequestSeq;
+    pitchShiftWaiters.set(id, { resolve, reject });
+    try {
+      const copy = pcm.slice();
+      worker.postMessage(
+        { type: "pitch-shift", id, transpose, sampleRate: 44100, pcm: copy },
+        [copy.buffer],
+      );
+    } catch (e) {
+      pitchShiftWaiters.delete(id);
+      reject(e);
+    }
+  });
+}
+
 let pinyinProPromise = null;
 let pinyinProLoaded = null;
 const pinyinProWaiters = new Map();
@@ -1023,6 +1052,13 @@ worker.addEventListener("message", (ev) => {
       if (msg.error) waiter.reject(new Error(msg.error));
       else waiter.resolve(msg.bytes instanceof Uint8Array ? msg.bytes : new Uint8Array(msg.bytes || []));
     }
+  } else if (msg.type === "pitch-shift") {
+    const waiter = pitchShiftWaiters.get(msg.id);
+    if (waiter) {
+      pitchShiftWaiters.delete(msg.id);
+      if (msg.error) waiter.reject(new Error(msg.error));
+      else waiter.resolve(msg.wav instanceof ArrayBuffer ? new Uint8Array(msg.wav) : new Uint8Array(msg.wav || []));
+    }
   } else if (msg.type === "result") {
     if (msg.id !== undefined && msg.id !== state.currentReq) return;
     finishAnalysis(msg);
@@ -1052,6 +1088,8 @@ worker.addEventListener("error", (ev) => {
   const message = ev.message || "Worker 发生错误";
   for (const [, waiter] of pinyinProWaiters) waiter.reject(new Error(message));
   pinyinProWaiters.clear();
+  for (const [, waiter] of pitchShiftWaiters) waiter.reject(new Error(message));
+  pitchShiftWaiters.clear();
   log(`Worker 错误：${message}`);
   if (!state.ready) {
     setStatus("error", "模型加载失败", "", { error: message });
@@ -1105,12 +1143,22 @@ function changeTranspose(delta) {
   if (state.busy || state.recording) return;
   const next = clamp(state.transpose + delta, -12, 12);
   if (next === state.transpose) return;
+  const wasPlaying = Boolean(state.audioUrl && (!els.audio.paused || state.playbackResumePending));
   state.transpose = next;
+  state.pitchShiftToken++;
   updateTransposeUI();
   if (state.tokens.length && state.pitch) {
     scheduleRebuild("transpose", 0);
   }
   log(`升降调：${formatTranspose(state.transpose)}`);
+  if (wasPlaying) {
+    if (state.audioPlaybackTranspose === state.transpose) {
+      state.playbackResumePending = false;
+      els.audio.play().catch(() => { updateSubtitle(); });
+    } else {
+      handlePlaybackTranspose();
+    }
+  }
 }
 
 function updateControls() {
@@ -1325,10 +1373,14 @@ async function processAudio(blob, name, busyAlready = false, autoProjectName = n
     state.pcm = pcm;
     state.pcm44 = pcm44;
     state.duration = duration;
-    if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+    const oldAudioUrl = state.audioUrl;
     state.audioUrl = URL.createObjectURL(blob);
+    state.audioEpoch++;
+    state.pitchShiftToken++;
     els.audio.src = state.audioUrl;
     els.audio.load();
+    if (oldAudioUrl) URL.revokeObjectURL(oldAudioUrl);
+    revokePitchShiftCache();
     els.previewEmpty.hidden = true;
     els.previewBody.hidden = false;
     els.audioMeta.textContent = `${state.audioName} · ${formatClock(duration)} · ${formatKB(blob.size)} · 16 kHz mono`;
@@ -2422,7 +2474,103 @@ function playbackLoop() {
   updateSubtitle();
   state.playbackRaf = requestAnimationFrame(playbackLoop);
 }
+function revokePitchShiftCache() {
+  for (const entry of state.pitchShiftCache.values()) {
+    if (entry && entry.url) {
+      try { URL.revokeObjectURL(entry.url); } catch { /* ignore */ }
+    }
+  }
+  state.pitchShiftCache.clear();
+  state.pitchShiftInFlight.clear();
+  state.audioPlaybackTranspose = 0;
+  state.playbackResumePending = false;
+}
+function ensureShiftedAudio(transpose, epoch) {
+  const cached = state.pitchShiftCache.get(transpose);
+  if (cached) return Promise.resolve(cached);
+  const pending = state.pitchShiftInFlight.get(transpose);
+  if (pending) return pending;
+  const promise = requestPitchShift(transpose, state.pcm44).then((wavBytes) => {
+    if (epoch !== state.audioEpoch) throw new Error("音频已切换");
+    const blob = new Blob([wavBytes], { type: "audio/wav" });
+    const entry = { url: URL.createObjectURL(blob), transpose, epoch };
+    state.pitchShiftCache.set(transpose, entry);
+    return entry;
+  }).finally(() => {
+    if (state.pitchShiftInFlight.get(transpose) === promise) {
+      state.pitchShiftInFlight.delete(transpose);
+    }
+  });
+  state.pitchShiftInFlight.set(transpose, promise);
+  return promise;
+}
+function swapPlaybackSource(url, transpose, startTime = 0, autoplay = false) {
+  if (!url) return;
+  const token = state.pitchShiftToken;
+  const resumeAt = Math.max(0, Number(startTime) || 0);
+  state.audioPlaybackTranspose = transpose;
+  els.audio.src = url;
+  els.audio.load();
+  const apply = () => {
+    if (token !== state.pitchShiftToken) return;
+    if (resumeAt > 0) {
+      try {
+        const maxT = Math.max(0, (Number.isFinite(els.audio.duration) ? els.audio.duration : state.duration) - 0.02);
+        els.audio.currentTime = Math.min(resumeAt, maxT);
+      } catch { /* ignore */ }
+    }
+    if (!autoplay) return;
+    const playPromise = els.audio.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {
+        if (token !== state.pitchShiftToken) return;
+        state.playbackResumePending = false;
+        updateSubtitle();
+      });
+    }
+  };
+  if (els.audio.readyState >= 1) queueMicrotask(apply);
+  else els.audio.addEventListener("loadedmetadata", apply, { once: true });
+}
+function handlePlaybackTranspose() {
+  if (!state.audioUrl || !state.pcm44) return true;
+  const desired = state.transpose;
+  if (state.audioPlaybackTranspose === desired) return true;
+  const startTime = els.audio.currentTime || 0;
+  els.audio.pause();
+  state.pitchShiftToken++;
+  state.playbackResumePending = true;
+  const token = state.pitchShiftToken;
+  const epoch = state.audioEpoch;
+  if (desired === 0) {
+    swapPlaybackSource(state.audioUrl, 0, startTime, true);
+    return false;
+  }
+  const cached = state.pitchShiftCache.get(desired);
+  if (cached) {
+    swapPlaybackSource(cached.url, desired, startTime, true);
+    return false;
+  }
+  log(`正在生成升降调试听（${formatTranspose(desired)}）…`);
+  els.subtitleOverlay.textContent = "正在生成升降调试听…";
+  els.subtitleOverlay.classList.add("empty");
+  const t0 = performance.now();
+  ensureShiftedAudio(desired, epoch).then((entry) => {
+    if (token !== state.pitchShiftToken || epoch !== state.audioEpoch) return;
+    if (state.transpose !== desired) return;
+    log(`升降调试听已生成（${formatTranspose(desired)}，${((performance.now() - t0) / 1000).toFixed(2)} s）`);
+    swapPlaybackSource(entry.url, desired, startTime, true);
+  }).catch((e) => {
+    if (epoch !== state.audioEpoch) return;
+    state.playbackResumePending = false;
+    log(`升降调试听生成失败：${e instanceof Error ? e.message : String(e)}`);
+    updateSubtitle();
+  });
+  return false;
+}
 els.audio.addEventListener("play", () => {
+  if (!handlePlaybackTranspose()) return;
+  state.playbackResumePending = false;
   if (!state.playbackRaf) state.playbackRaf = requestAnimationFrame(playbackLoop);
   updateSubtitle();
 });
@@ -2447,10 +2595,13 @@ function clearAll() {
     state.settingsTimer = null;
   }
   stopPlayback();
-  if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
-  state.audioUrl = null;
   els.audio.removeAttribute("src");
   els.audio.load();
+  if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+  state.audioUrl = null;
+  state.audioEpoch++;
+  state.pitchShiftToken++;
+  revokePitchShiftCache();
   state.pcm = null;
   state.pcm44 = null;
   state.duration = 0;
