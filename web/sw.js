@@ -3,7 +3,7 @@
 // this service worker keeps the static app shell, vendor JS and demo audio
 // available offline, and injects COOP/COEP so 4-thread WASM works on GitHub Pages.
 
-const SHELL_VERSION = "vocal-shell-v20";
+const SHELL_VERSION = "vocal-shell-v22";
 const SHELL_CACHE = SHELL_VERSION;
 const SHELL_FILES = [
   "./",
@@ -14,6 +14,7 @@ const SHELL_FILES = [
   "./icons/icon-512.png",
   "./icons/icon-maskable-512.png",
   "./js/app.js",
+  "./js/asset_config.js",
   "./js/worker.js",
   "./js/align.js",
   "./js/game.js",
@@ -44,6 +45,10 @@ const SHELL_FILES = [
   "./demo/xiangsi_male.mp3",
   "./demo/dengguanquelou_male.mp3",
 ];
+// Small optional files that may not exist in older/remote deployments.
+const OPTIONAL_SHELL_FILES = [
+  "./vendor/pinyin-pro/index.js",
+];
 const SW_URL = new URL("./sw.js", self.location.href).href;
 const SHELL_INDEX_URL = new URL("./index.html", self.location.href).href;
 const SHELL_ROOT_URL = new URL("./", self.location.href).href;
@@ -69,6 +74,11 @@ self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
     await cache.addAll(SHELL_FILES.map(absoluteShellUrl));
+    await Promise.all(OPTIONAL_SHELL_FILES.map(async (path) => {
+      try {
+        await cache.add(absoluteShellUrl(path));
+      } catch { /* optional: absent in non-bundled deployments */ }
+    }));
     await self.skipWaiting();
   })());
 });
@@ -89,6 +99,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.href === SW_URL) return;
+  if (url.pathname.endsWith(".onnx") || url.pathname.endsWith(".wasm")) return;
+  if (request.headers.has("range")) return;
   event.respondWith((async () => {
     const cache = await caches.open(SHELL_CACHE);
     const cached = await cache.match(request, { ignoreVary: true });

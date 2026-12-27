@@ -16,6 +16,7 @@ import { retuneSkippedGameNotes } from "./game_retune.js";
 import { alignTokensToGameNotes } from "./project.js";
 import { RANGE_CONCURRENCY, RANGE_MIN_SIZE, probeRangeOrFullResponse, downloadRangeBytes } from "./range_download.js";
 import { shiftToWav } from "./pitch_shift.js";
+import { ASSET_MODE } from "./asset_config.js";
 
 const SAMPLE_RATE = 16000;
 const MAX_DURATION_SECONDS = 60;
@@ -68,9 +69,9 @@ const VOCAB_PATH = "../models/pinyin/pinyin_vocab.json";
 const VOCAB_SIZE = 6130;
 const VOCAB_SHA256 = "c48a2622c148d2cf1cc10c13cf7200901635d2090bfa1ddaffeaa6a2d4e8df65";
 const GAME_MODELS = [
-  { key: "encoder", url: "https://huggingface.co/NewComer00/GAME-quant/resolve/main/models/int8_dq/encoder.onnx", size: 3201493, sha: "80a1cf5b452037e24a849794041abea7765365d28ca2d0994b2321c3c5034d43", label: "GAME encoder" },
-  { key: "segmenter", url: "https://huggingface.co/NewComer00/GAME-quant/resolve/main/models/int8_dq/segmenter.onnx", size: 6117776, sha: "70df472b9069c89737956fee760261582366476ccea95900311332c0d7e08b21", label: "GAME segmenter" },
-  { key: "estimator", url: "https://huggingface.co/NewComer00/GAME-quant/resolve/main/models/int8_dq/estimator.onnx", size: 5533359, sha: "e8d4c78156db753f454024228947afcf478608d26317362de42daef9a8f44634", label: "GAME estimator" },
+  { key: "encoder", url: "https://huggingface.co/NewComer00/GAME-quant/resolve/main/models/int8_dq/encoder.onnx", size: 3201493, sha: "80a1cf5b452037e24a849794041abea7765365d28ca2d0994b2321c3c5034d43", label: "GAME encoder", localPath: "../models/game/encoder.onnx" },
+  { key: "segmenter", url: "https://huggingface.co/NewComer00/GAME-quant/resolve/main/models/int8_dq/segmenter.onnx", size: 6117776, sha: "70df472b9069c89737956fee760261582366476ccea95900311332c0d7e08b21", label: "GAME segmenter", localPath: "../models/game/segmenter.onnx" },
+  { key: "estimator", url: "https://huggingface.co/NewComer00/GAME-quant/resolve/main/models/int8_dq/estimator.onnx", size: 5533359, sha: "e8d4c78156db753f454024228947afcf478608d26317362de42daef9a8f44634", label: "GAME estimator", localPath: "../models/game/estimator.onnx" },
 ];
 const MODEL_CACHE_NAME = "vocal-model-assets-v1";
 const MODEL_CACHE_PREFIX = "https://local.cache/vocal-models/v1/";
@@ -296,7 +297,7 @@ function assetIdFromPath(path) {
   return String(path).replace(/^\.\.\//, "").replace(/\?.*$/, "");
 }
 function localStaticCandidates(path) {
-  return [{ url: new URL(path, import.meta.url).href, host: "本地站点", label: "本地站点", isMirror: false }];
+  return [{ url: new URL(path, import.meta.url).href, host: "本地站点", label: "本地站点", isMirror: false, isLocal: true }];
 }
 async function openCache(name = MODEL_CACHE_NAME) {
   try { if (typeof caches !== "undefined") return await caches.open(name); } catch { /* ignore */ }
@@ -343,6 +344,7 @@ async function loadCachedAsset({
   sha,
   stage = "model",
   getCandidates,
+  localPath = null,
   progressMessage = null,
   rangeDownload = false,
 }) {
@@ -383,20 +385,37 @@ async function loadCachedAsset({
       log(`${label} IndexedDB 缓存校验失败：${errMsg(e)}`);
     }
   }
-  // 3) Network download with candidate fallback
-  const candidates = typeof getCandidates === "function" ? await getCandidates() : (getCandidates || []);
+  // 3) Resolve download candidates by build-time mode:
+  // - local: only the bundled same-origin path, never remote fallback;
+  // - remote: only remote candidates (no local 404 probing); assets without
+  //   remote candidates (vocab/config) are always local.
+  const localCandidate = localPath ? localStaticCandidates(localPath)[0] : null;
+  async function* candidateStream() {
+    if (ASSET_MODE === "local") {
+      if (!localCandidate) throw new Error(`静态模式缺少本地资源路径：${id}`);
+      yield localCandidate;
+      return;
+    }
+    if (!getCandidates) {
+      if (localCandidate) yield localCandidate;
+      return;
+    }
+    const remote = typeof getCandidates === "function" ? await getCandidates() : (getCandidates || []);
+    for (const candidate of remote || []) yield candidate;
+  }
   const errors = [];
-  for (let i = 0; i < candidates.length; i++) {
-    const candidate = candidates[i];
+  let i = 0;
+  for await (const candidate of candidateStream()) {
     const host = candidate.host || candidate.label || id;
     if (i > 0) log(`首选源失败，回退到 ${candidate.label || host}`);
     try {
+      const verb = candidate.isLocal ? "加载" : "下载";
       const formatDownload = progressMessage
-        || ((loaded, total) => `下载 ${label}：${formatSizeMB(loaded)} / ${formatSizeMB(total || size)}`);
+        || ((loaded, total) => `${verb} ${label}：${formatSizeMB(loaded)} / ${formatSizeMB(total || size)}`);
       const reportDownload = (loaded, total) =>
         progress(stage, formatDownload(loaded, total || size, candidate), loaded, total || size);
       progress(stage, formatDownload(0, size, candidate), 0, size);
-      const useRange = rangeDownload && Number.isFinite(size) && size >= RANGE_MIN_SIZE;
+      const useRange = !candidate.isLocal && rangeDownload && Number.isFinite(size) && size >= RANGE_MIN_SIZE;
       const fetchOptions = {
         connectTimeoutMs: Number(candidate.connectTimeoutMs) || 0,
         stallMs: Number(candidate.stallMs) || 0,
@@ -433,7 +452,7 @@ async function loadCachedAsset({
       const bytes = await timed(`下载 ${label}`, downloadCandidate);
       progress(stage, `校验 ${label}`, size, size);
       await timed(`校验 ${label}`, () => verify(bytes, size, sha, label));
-      log(`${label} 下载并校验成功（${host}${i > 0 ? "，回退源" : ""}）`);
+      log(`${label} ${candidate.isLocal ? "本地加载" : "下载"}并校验成功（${host}${i > 0 ? "，回退源" : ""}）`);
       progress(stage, `缓存 ${label}`);
       let stored = false;
       if (cache) {
@@ -456,11 +475,13 @@ async function loadCachedAsset({
       }
       return bytes;
     } catch (e) {
-      errors.push(`${host}: ${errMsg(e)}`);
-      log(`下载失败（${host}）：${errMsg(e)}`);
+      const message = errMsg(e);
+      errors.push(`${host}: ${message}`);
+      log(`${candidate.isLocal ? "本地加载" : "下载"}失败（${host}）：${message}`);
     }
+    i++;
   }
-  throw new Error(`${label}下载失败：${errors.join("；")}`);
+  throw new Error(`${label}加载失败：${errors.join("；")}`);
 }
 
 async function loadLocalAsset(path, size, sha, label) {
@@ -470,11 +491,11 @@ async function loadLocalAsset(path, size, sha, label) {
     size,
     sha,
     stage: "model",
-    getCandidates: localStaticCandidates(path),
+    localPath: path,
   });
 }
 
-function loadHuggingFaceModel({ id, label, url, size, sha, stage = "model", progressMessage = null }) {
+function loadHuggingFaceModel({ id, label, url, size, sha, stage = "model", progressMessage = null, localPath = null }) {
   return loadCachedAsset({
     id,
     label,
@@ -482,6 +503,7 @@ function loadHuggingFaceModel({ id, label, url, size, sha, stage = "model", prog
     sha,
     stage,
     progressMessage,
+    localPath,
     rangeDownload: true,
     getCandidates: () => resolveHuggingFaceCandidates(url, stage, label),
   });
@@ -495,8 +517,9 @@ async function fetchPinyinModel() {
     size: PINYIN_SIZE,
     sha: PINYIN_SHA256,
     stage: "pinyin-model",
+    localPath: "../models/pinyin/model_int8_dq.onnx",
     progressMessage: (loaded, total, candidate) =>
-      `从 ${candidate.host} 下载 PinyinASR：${(loaded / 1e6).toFixed(1)} / ${((total || PINYIN_SIZE) / 1e6).toFixed(1)} MB`,
+      `从 ${candidate.host} 加载 PinyinASR：${(loaded / 1e6).toFixed(1)} / ${((total || PINYIN_SIZE) / 1e6).toFixed(1)} MB`,
   });
 }
 
@@ -530,7 +553,7 @@ async function init() {
     const ortBase = new URL("../vendor/ort/", import.meta.url).href;
     ort.env.wasm.wasmPaths = {
       mjs: ortBase + "ort-wasm-simd-threaded.mjs",
-      wasm: ORT_WASM_CDN_CANDIDATES[0].url,
+      wasm: new URL("../vendor/ort/ort-wasm-simd-threaded.wasm", import.meta.url).href,
     };
     const supportsThreads = self.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined";
     const cores = typeof navigator !== "undefined" && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 1;
@@ -546,6 +569,7 @@ async function init() {
       url: RUST_WASM_URL,
       size: RUST_WASM_SIZE,
       sha: RUST_WASM_SHA256,
+      localPath: "../vendor/wasm/wasm_bg.wasm",
     });
     progress("model", "初始化 Rust/WASM");
     await timed("初始化 Rust/WASM", () => initWasm({ module_or_path: rustWasmBytes }));
@@ -556,6 +580,7 @@ async function init() {
       label: "ONNX Runtime WASM",
       size: ORT_WASM_SIZE,
       sha: ORT_WASM_SHA256,
+      localPath: "../vendor/ort/ort-wasm-simd-threaded.wasm",
       getCandidates: ORT_WASM_CDN_CANDIDATES,
     });
     ort.env.wasm.wasmBinary = ortWasmBytes;
@@ -570,6 +595,7 @@ async function init() {
       url: RMVPE_OFFICIAL_URL,
       size: RMVPE_SIZE,
       sha: RMVPE_SHA256,
+      localPath: "../models/rmvpe/rmvpe-w4-w8-gru8.onnx",
     });
     rmvpeSession = await loadOnnxSession(rmvpeBytes, "RMVPE");
     const swiftBytes = await loadCachedAsset({
@@ -577,6 +603,7 @@ async function init() {
       label: "SwiftF0",
       size: SWIFT_SIZE,
       sha: SWIFT_SHA256,
+      localPath: "../models/swift-f0/model.onnx",
       getCandidates: SWIFT_F0_CANDIDATES,
     });
     swiftSession = await loadOnnxSession(swiftBytes, "SwiftF0");
@@ -589,7 +616,7 @@ async function init() {
     blankId = Number(vocab["<blank>"] ?? 0);
     log(`拼音词表：${Object.keys(id2token).length} 个 token`);
 
-    log(`HF 镜像模式：${hfMirrorModeLabel()}`);
+    if (ASSET_MODE !== "local") log(`HF 镜像模式：${hfMirrorModeLabel()}`);
     const pinyinBytes = await fetchPinyinModel();
     pinyinSession = await loadOnnxSession(pinyinBytes, "PinyinASR");
 
@@ -609,6 +636,7 @@ async function init() {
         url: model.url,
         size: model.size,
         sha: model.sha,
+        localPath: model.localPath,
       });
       gameSessions[model.key] = await loadOnnxSession(bytes, model.label);
     }
@@ -909,6 +937,7 @@ self.onmessage = async (ev) => {
           size: PINYIN_PRO_SIZE,
           sha: PINYIN_PRO_SHA256,
           stage: "pinyin-pro",
+          localPath: "../vendor/pinyin-pro/index.js",
           getCandidates: PINYIN_PRO_CDN_CANDIDATES,
         });
         post("pinyin-pro", { id, bytes });

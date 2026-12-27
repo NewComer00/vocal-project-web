@@ -4,6 +4,7 @@ import { extractHanzi, alignTranscript, chooseReading, applyContextualReadingOve
 import { synthesizeEdgeTts } from "./tts.js";
 import { buildVocalProject, midiToName, hzToMidi, samplePitchSplice, VOICED_CONFIDENCE_THRESHOLD } from "./project.js";
 import { irToOpenUtauUstx, irToSynthVSvp, irToUfData, irToXStudioSvip3 } from "./exporters.js";
+import { ASSET_MODE } from "./asset_config.js";
 
 const SAMPLE_RATE = 16000;
 const MAX_DURATION_SECONDS = 60;
@@ -361,6 +362,8 @@ const els = {
   clearCacheCancel: $("clear-cache-cancel"),
   clearCacheConfirm: $("clear-cache-confirm"),
   modelCacheSize: $("model-cache-size"),
+  appVersion: $("app-version"),
+  appBuildInfo: $("app-build-info"),
   installApp: $("install-app"),
   installHelp: $("install-help"),
   pwaStatus: $("pwa-status"),
@@ -981,6 +984,10 @@ function setHfMirrorMode(mode, { persist = true, announce = false } = {}) {
 }
 hfMirrorMode = readHfMirrorMode();
 syncHfMirrorUi();
+if (ASSET_MODE === "local") {
+  const mirrorControl = document.querySelector(".corner-hf-mirror");
+  if (mirrorControl) mirrorControl.hidden = true;
+}
 
 /* ---------- worker ---------- */
 function showBrowserUnsupported(message) {
@@ -2965,6 +2972,32 @@ function setupPwa() {
   }
 }
 setupPwa();
+
+/* ---------- app version ---------- */
+function metaContent(name) {
+  return document.querySelector(`meta[name="${name}"]`)?.content?.trim() || "";
+}
+function formatBuildTime(raw) {
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} UTC`;
+}
+const appVersionText = metaContent("app-version");
+const appBuildUrl = metaContent("app-build-url");
+const appBuildTime = metaContent("app-build-time");
+if (els.appVersion && appVersionText && appVersionText !== "__APP_VERSION__") {
+  els.appVersion.textContent = `版本 ${appVersionText}`;
+  if (appBuildUrl && appBuildUrl !== "__BUILD_URL__") {
+    els.appVersion.href = appBuildUrl;
+    els.appVersion.title = appBuildUrl.includes("/releases/") ? "打开对应 Release" : "打开对应 commit";
+  }
+  els.appVersion.hidden = false;
+}
+if (els.appBuildInfo && appBuildTime && appBuildTime !== "__BUILD_TIME__") {
+  els.appBuildInfo.textContent = `构建时间：${formatBuildTime(appBuildTime)}`;
+  els.appBuildInfo.hidden = false;
+}
 
 /* ---------- initial state ---------- */
 if (!window.__vocalBootFailed) {

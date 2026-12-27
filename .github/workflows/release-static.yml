@@ -1,0 +1,59 @@
+name: Build pure static release bundle
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Run Node tests
+        run: node --test
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Build pure static bundle
+        run: node tools/build-static.mjs --out dist
+
+      - name: Package bundle
+        id: package
+        shell: bash
+        run: |
+          VERSION=$(sed -n 's/^version=//p' dist/VERSION)
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          ZIP="vocal-project-web-static.zip"
+          (cd dist && zip -r "../${ZIP}" .)
+          sha256sum "${ZIP}" > SHA256SUMS
+          ls -lh "${ZIP}" SHA256SUMS
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vocal-project-web-static-${{ steps.package.outputs.version }}
+          path: |
+            vocal-project-web-static.zip
+            SHA256SUMS
+
+      - name: Publish GitHub Release asset
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          VERSION="${{ steps.package.outputs.version }}"
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" vocal-project-web-static.zip SHA256SUMS --clobber

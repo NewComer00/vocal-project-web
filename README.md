@@ -13,7 +13,7 @@
 - 拼音：PinyinASR 识别，可选参考文本修正，输出歌词为拼音。
 - 音高与音符：RMVPE + SwiftF0 混合音高曲线，GAME 音符提取。
 - 预览与导出：Canvas 音高/音符可视化；支持 OpenUtau / X Studio / Synthesizer V Studio 2 / UtaFormatix。
-- 离线：可安装为本地应用；首次在线加载并缓存模型后可断网使用（在线 TTS 仍需联网）。
+- 离线：可安装为本地应用；首次在线加载并缓存模型后可断网使用（在线 TTS 仍需联网）；也支持全量纯静态包离线运行，见[离线模式](#离线模式)。
 - 内置示例：古诗词、抽象梗音频与人声曲（明天会更好、茉莉花、送别）。
 
 ### 导出格式
@@ -27,11 +27,35 @@
 
 ## 快速开始
 
+### 在线模式
+
 ```bash
+git clone https://github.com/NewComer00/vocal-project-web.git --depth 1
+cd vocal-project-web
 node tools/serve.mjs
 ```
 
-打开 <http://127.0.0.1:8790/>。模型首次使用时下载并缓存。
+打开 <http://127.0.0.1:8790/>。模型将在首次使用时下载并缓存。
+
+### 离线模式
+
+下载并解压纯静态 Release 包：
+
+```bash
+wget https://github.com/NewComer00/vocal-project-web/releases/latest/download/vocal-project-web-static.zip
+unzip vocal-project-web-static.zip -d vocal-project-web-static
+```
+
+启动本地静态服务（含全部模型/WASM，仅在线 TTS 需联网）：
+
+```bash
+npx serve -l 8790 vocal-project-web-static
+
+# 或者使用 Python 3 内置 HTTP 服务器：
+# python -m http.server 8790 --directory vocal-project-web-static
+```
+
+打开 <http://127.0.0.1:8790/>。模型首次使用时从本地加载，无需联网。
 
 ## 参考
 
