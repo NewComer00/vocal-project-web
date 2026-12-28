@@ -127,7 +127,7 @@ test("irToVocaloidVsqx writes VSQX4 XML with notes, lyrics, tempo, and PBS/PIT p
   assert.match(xml, /<v id="P">-7645<\/v>/);
   assert.match(xml, /<v id="P">-2730<\/v>/);
   assert.match(xml, /<v id="P">0<\/v>/);
-  assert.match(xml, /<t>1560<\/t>\s*<v id="S">2<\/v>/);
+  assert.match(xml, /<t>1680<\/t>\s*<v id="S">2<\/v>/);
   assert.match(xml, /<plane>0<\/plane>/);
   assert.ok(xml.trimEnd().endsWith("</vsq4>"));
 });
@@ -148,6 +148,28 @@ test("irToVocaloidVsqx compensates Vocaloid automatic portamento at note boundar
   const boundaryPit = controls.find((c) => c.tick === 480 && c.id === "P");
   assert.ok(boundaryPit, "boundary PIT control exists");
   assert.ok(boundaryPit.value > 0, `PIT should compensate delayed portamento, got ${boundaryPit.value}`);
+});
+
+test("irToVocaloidVsqx fills audio-range PIT with zeros where pitch value is missing", () => {
+  const ir = makeIr([
+    { key: 60, tickOn: 0, tickOff: 25, lyric: "a", phoneme: "a" },
+  ]);
+  ir.project.tracks[0].pitch = {
+    ticks: [0, 5, 10, 20],
+    values: [60, 62, 66, 60],
+    valid: [true, true, false, true],
+    isAbsolute: true,
+  };
+  const xml = irToVocaloidVsqx(ir);
+  const pitByTick = new Map([...xml.matchAll(/<cc>\s*<t>(\d+)<\/t>\s*<v id="P">(-?\d+)<\/v>\s*<\/cc>/g)]
+    .map((m) => [Number(m[1]), Number(m[2])]));
+  assert.deepEqual([...pitByTick.keys()], [0, 5, 10, 15, 20, 25]);
+  assert.equal(pitByTick.get(0), 0);
+  assert.equal(pitByTick.get(5), 8191);
+  assert.equal(pitByTick.get(10), 0);
+  assert.equal(pitByTick.get(15), 0);
+  assert.equal(pitByTick.get(20), 0);
+  assert.equal(pitByTick.get(25), 0);
 });
 
 test("irToVocaloidVsqx handles continuation and empty projects without invalid duration", () => {

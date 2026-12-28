@@ -131,6 +131,8 @@ test("buildVocalProject builds IR with timing, transpose, pitch curve, and conti
   assert.equal(built.ir.project.tracks[0].pitch.isAbsolute, true);
   assert.ok(built.ir.project.tracks[0].pitch.ticks.length > 0);
   assert.ok(built.ir.project.tracks[0].pitch.values.every(Number.isFinite));
+  assert.equal(built.ir.project.tracks[0].pitch.valid.length, built.ir.project.tracks[0].pitch.ticks.length);
+  assert.ok(built.ir.project.tracks[0].pitch.valid.some(Boolean));
   assert.equal(built.ir.project.tempos[0].bpm, 120);
   assert.equal(built.ir.project.timeSignatures[0].numerator, 4);
 

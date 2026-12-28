@@ -6,7 +6,7 @@
 
 ## 自动化与浏览器验证
 
-- **Node 测试**：`node --test tests/*.test.js` 共 89 项，覆盖拼音与 GAME 对齐、工程构建、五类导出器、VOCALOID 中文拼音→X-SAMPA 映射、音节 MFCC 边界融合（连续音转折、强 RMS 谷优先、静音间隔保留）、七首示例的 golden 回归、GAME 音符过滤、局部调参预算/取消（fake inference）、Range 下载解析/探测/并发组装/错误拒绝、播放移调 Worker 接入、纯静态构建配置（`ASSET_MODE` 远程/本地切换、资源清单哈希、发布工作流与 Service Worker 跳过规则），以及版本单一来源注入（`VERSION`、`app-version`/`app-build-time`/`app-build-url` meta、`SHELL_VERSION` 在 tag/branch/dev 下的生成与幂等刷新，页脚版本链接与帮助面板构建时间展示）。
+- **Node 测试**：`node --test tests/*.test.js` 共 90 项，覆盖拼音与 GAME 对齐、工程构建、五类导出器、VOCALOID 中文拼音→X-SAMPA 映射、音节 MFCC 边界融合（连续音转折、强 RMS 谷优先、静音间隔保留）、七首示例的 golden 回归、GAME 音符过滤、局部调参预算/取消（fake inference）、Range 下载解析/探测/并发组装/错误拒绝、播放移调 Worker 接入、纯静态构建配置（`ASSET_MODE` 远程/本地切换、资源清单哈希、发布工作流与 Service Worker 跳过规则），以及版本单一来源注入（`VERSION`、`app-version`/`app-build-time`/`app-build-url` meta、`SHELL_VERSION` 在 tag/branch/dev 下的生成与幂等刷新，页脚版本链接与帮助面板构建时间展示）。
 - **七首示例 golden**：`tests/demo-alignment.test.js` 覆盖四首古诗及三首人声曲；逐字拼音真值由歌词语义校订（“孤独地转”的“地”读轻声 `de`，“地上”读 `di`）；fixture 特别锁定 pinyin-pro 在前者误给 `di`、应用层结构助词规则纠正为 `de`。每段 MP3 另以 SHA-256 绑定样本。压缩 fixture 固定实际 PinyinASR/GAME 输出、音频导出的 MFCC/RMS 曲线及模型 SHA；Node 测试不下载/运行模型，并检查 fixture 模型哈希仍与 `worker.js` 配置相符。测试逐个校验读音纠正、CTC 峰/区间边界、标点停顿和 GAME 音符歌词归属。fixture 记录的未调参 GAME 快照中，《春晓》缺 `shao`、《相思》缺 `ji`、《登鹳雀楼》缺 `ri/lou`，供局部调参/跳过回归使用。
 - **并发 Range 下载**：5 个 ≥2 MB 远程模型（PinyinASR / RMVPE / GAME 三模型）各 1 次 `Range: bytes=0-1023` 探测 + 6 段连续并发下载，峰值并发 6；SwiftF0 走单流；真实 hf-mirror 探测返回 `206`、可读 `Content-Range`/`Content-Length`，且 `no-referrer` 下无 CORS 错误。所有模型大小/SHA-256 校验通过并写入 Cache Storage。
 - **统一缓存**：开启 `Disable cache` 刷新后 10 个资源全部缓存命中、无模型/WASM 网络请求；模拟 Cache Storage 不可用时 10 个资源从 IndexedDB 命中；旧版缓存不兼容，首次加载会重新下载 ONNX。

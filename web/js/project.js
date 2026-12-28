@@ -406,6 +406,7 @@ export function buildVocalProject({
   const endTick = Math.ceil(lastTick / curveStep) * curveStep;
   const pitchTicks = [];
   const pitchValues = [];
+  const pitchValid = [];
   let noteCursor = 0;
   for (let tick = 0; tick <= endTick; tick += curveStep) {
     while (noteCursor < rawNotes.length && rawNotes[noteCursor].tickOff <= tick) noteCursor++;
@@ -417,14 +418,19 @@ export function buildVocalProject({
     }
     let baseKey = active ? active.key : (rawNotes.length ? rawNotes[Math.min(noteCursor, rawNotes.length - 1)].key : 60);
     let value = baseKey;
+    let hasValue = false;
     if (active) {
       const t = tick / ticksPerSec;
       const splice = pitchSplices.find((sp) => t >= sp.t0 - 1e-9 && t <= sp.t1 + 1e-9);
       const sampled = splice ? samplePitchSplice(splice, t) : sampler.sampleAt(t, 0.12);
-      if (sampled != null) value = clamp(sampled + safeTranspose, 0, 127);
+      if (sampled != null) {
+        value = clamp(sampled + safeTranspose, 0, 127);
+        hasValue = true;
+      }
     }
     pitchTicks.push(tick);
     pitchValues.push(Number(value.toFixed(4)));
+    pitchValid.push(hasValue);
   }
   const irNotes = rawNotes.map((n) => ({
     key: n.key,
@@ -441,7 +447,7 @@ export function buildVocalProject({
         {
           name: trackName,
           notes: irNotes,
-          pitch: { ticks: pitchTicks, values: pitchValues, isAbsolute: true },
+          pitch: { ticks: pitchTicks, values: pitchValues, valid: pitchValid, isAbsolute: true },
         },
       ],
       timeSignatures: [{ measurePosition: 0, numerator: 4, denominator: 4 }],

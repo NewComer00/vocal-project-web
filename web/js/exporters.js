@@ -1115,23 +1115,53 @@ function buildVsqxBasePitchSimulator(notes, secondsAtTick) {
   };
 }
 
-function buildVsqxPitchControls(notes, pitch, secondsAtTick) {
-  if (!notes.length || !pitch || !Array.isArray(pitch.ticks) || !Array.isArray(pitch.values) || !pitch.ticks.length) return "";
-  const baseAtTick = buildVsqxBasePitchSimulator(notes, secondsAtTick);
-  const points = [];
-  for (let i = 0; i < pitch.ticks.length; i++) {
-    const tick = Number(pitch.ticks[i]);
-    const value = Number(pitch.values[i]);
-    if (!Number.isFinite(tick) || !Number.isFinite(value)) continue;
-    const active = findActiveNote(notes, tick);
-    if (!active) continue;
-    const absMidi = pitch.isAbsolute === false ? active.key + value : value;
-    const base = baseAtTick ? baseAtTick(tick) : active.key;
-    if (!Number.isFinite(absMidi) || !Number.isFinite(base)) continue;
-    points.push({ tick: Math.max(0, Math.round(tick)), dev: absMidi - base });
-  }
-  if (!points.length) return "";
+const VSQX_PITCH_SAMPLE_TICKS = 5;
 
+function buildVsqxPitchControls(notes, pitch, secondsAtTick) {
+  if (!notes.length) return "";
+  const baseAtTick = buildVsqxBasePitchSimulator(notes, secondsAtTick);
+  const sampleMap = new Map();
+  let minTick = Infinity;
+  let maxTick = -Infinity;
+  const validFlags = pitch && Array.isArray(pitch.valid) ? pitch.valid : null;
+  if (pitch && Array.isArray(pitch.ticks) && Array.isArray(pitch.values)) {
+    for (let i = 0; i < pitch.ticks.length; i++) {
+      const tick = Number(pitch.ticks[i]);
+      const value = Number(pitch.values[i]);
+      if (!Number.isFinite(tick)) continue;
+      const rounded = Math.round(tick);
+      minTick = Math.min(minTick, rounded);
+      maxTick = Math.max(maxTick, rounded);
+      if (!Number.isFinite(value)) continue;
+      if (validFlags && validFlags[i] === false) continue;
+      sampleMap.set(rounded, value);
+    }
+  }
+  for (const note of notes) {
+    minTick = Math.min(minTick, note.tickOn);
+    maxTick = Math.max(maxTick, note.tickOff);
+  }
+  if (!Number.isFinite(minTick) || !Number.isFinite(maxTick)) return "";
+  const isAbsolute = !pitch || pitch.isAbsolute !== false;
+  const rangeStart = Math.max(0, Math.floor(minTick / VSQX_PITCH_SAMPLE_TICKS) * VSQX_PITCH_SAMPLE_TICKS);
+  const rangeEnd = Math.ceil(maxTick / VSQX_PITCH_SAMPLE_TICKS) * VSQX_PITCH_SAMPLE_TICKS;
+  const points = [];
+  for (let tick = rangeStart; tick <= rangeEnd; tick += VSQX_PITCH_SAMPLE_TICKS) {
+    const rawValue = sampleMap.get(tick);
+    let dev = 0;
+    if (rawValue !== undefined) {
+      let absMidi = Number.isFinite(rawValue) ? rawValue : null;
+      if (!isAbsolute) {
+        const active = findActiveNote(notes, tick);
+        absMidi = active ? active.key + rawValue : null;
+      }
+      if (absMidi != null && Number.isFinite(absMidi)) {
+        const base = baseAtTick ? baseAtTick(tick) : findActiveNote(notes, tick)?.key;
+        if (Number.isFinite(base)) dev = absMidi - base;
+      }
+    }
+    points.push({ tick, dev });
+  }
   // Split into sections separated by long gaps, matching Vocaloid's PBS
   // sectioning so each section gets a suitable sensitivity range.
   const sections = [];
@@ -1205,6 +1235,8 @@ export function irToVocaloidVsqx(ir) {
     .sort((a, b) => a.tickOn - b.tickOn || a.tickOff - b.tickOff);
   const playTime = notes.reduce((max, n) => Math.max(max, n.tickOff), 0);
 
+  const secondsAtTick = buildVsqxSecondsAtTick(project, bpm);
+
   const rawTempos = Array.isArray(project.tempos) && project.tempos.length
     ? project.tempos
     : [{ tickPosition: 0, bpm }];
@@ -1233,8 +1265,6 @@ export function irToVocaloidVsqx(ir) {
     `            <v>${Math.max(1, Math.round(tempo.bpm * 100))}</v>`,
     "        </tempo>",
   ].join("\n")).join("\n");
-
-  const secondsAtTick = buildVsqxSecondsAtTick(project, bpm);
 
   const noteXml = notes.map((note) => {
     const isContinuation = note.lyric === "-";
