@@ -1,6 +1,7 @@
 // Project exporters: OpenUtau (.ustx YAML), X Studio 3 (.svip3 protobuf),
-// Synthesizer V Studio 2 (.svp JSON), and UtaFormatix Data (.ufdata JSON)
-// intermediate format.
+// Synthesizer V Studio 2 (.svp JSON), VOCALOID (.vsqx XML), and UataFormatix
+// Data (.ufdata JSON) intermediate format.
+import { pinyinToVocaloidPhonemes } from "./vocaloid_phonemes.js";
 
 const USTX_EXPRESSIONS = "expressions:\n  dyn:\n    name: dynamics (curve)\n    abbr: dyn\n    type: Curve\n    min: -240\n    max: 120\n    default_value: 0\n    is_flag: false\n    flag: ''\n  pitd:\n    name: pitch deviation (curve)\n    abbr: pitd\n    type: Curve\n    min: -1200\n    max: 1200\n    default_value: 0\n    is_flag: false\n    flag: ''\n  clr:\n    name: voice color\n    abbr: clr\n    type: Options\n    min: 0\n    max: -1\n    default_value: 0\n    is_flag: false\n    options: []\n  eng:\n    name: resampler engine\n    abbr: eng\n    type: Options\n    min: 0\n    max: 1\n    default_value: 0\n    is_flag: false\n    options:\n    - ''\n    - worldline\n  vel:\n    name: velocity\n    abbr: vel\n    type: Numerical\n    min: 0\n    max: 200\n    default_value: 100\n    is_flag: false\n    flag: ''\n  vol:\n    name: volume\n    abbr: vol\n    type: Numerical\n    min: 0\n    max: 200\n    default_value: 100\n    is_flag: false\n    flag: ''\n  atk:\n    name: attack\n    abbr: atk\n    type: Numerical\n    min: 0\n    max: 200\n    default_value: 100\n    is_flag: false\n    flag: ''\n  dec:\n    name: decay\n    abbr: dec\n    type: Numerical\n    min: 0\n    max: 100\n    default_value: 0\n    is_flag: false\n    flag: ''\n  gen:\n    name: gender\n    abbr: gen\n    type: Numerical\n    min: -100\n    max: 100\n    default_value: 0\n    is_flag: true\n    flag: g\n  genc:\n    name: gender (curve)\n    abbr: genc\n    type: Curve\n    min: -100\n    max: 100\n    default_value: 0\n    is_flag: false\n    flag: ''\n  bre:\n    name: breath\n    abbr: bre\n    type: Numerical\n    min: 0\n    max: 100\n    default_value: 0\n    is_flag: true\n    flag: B\n  brec:\n    name: breathiness (curve)\n    abbr: brec\n    type: Curve\n    min: -100\n    max: 100\n    default_value: 0\n    is_flag: false\n    flag: ''\n  lpf:\n    name: lowpass\n    abbr: lpf\n    type: Numerical\n    min: 0\n    max: 100\n    default_value: 0\n    is_flag: true\n    flag: H\n  mod:\n    name: modulation\n    abbr: mod\n    type: Numerical\n    min: 0\n    max: 100\n    default_value: 0\n    is_flag: false\n    flag: ''\n  alt:\n    name: alternate\n    abbr: alt\n    type: Numerical\n    min: 0\n    max: 16\n    default_value: 0\n    is_flag: false\n    flag: ''\n  shft:\n    name: tone shift\n    abbr: shft\n    type: Numerical\n    min: -36\n    max: 36\n    default_value: 0\n    is_flag: false\n    flag: ''\n  shfc:\n    name: tone shift (curve)\n    abbr: shfc\n    type: Curve\n    min: -1200\n    max: 1200\n    default_value: 0\n    is_flag: false\n    flag: ''\n  tenc:\n    name: tension (curve)\n    abbr: tenc\n    type: Curve\n    min: -100\n    max: 100\n    default_value: 0\n    is_flag: false\n    flag: ''\n  voic:\n    name: voicing (curve)\n    abbr: voic\n    type: Curve\n    min: 0\n    max: 100\n    default_value: 100\n    is_flag: false\n    flag: ''\n";
 
@@ -954,4 +955,414 @@ export function irToSynthVSvp(ir) {
     loopEnabled: false,
   };
   return JSON.stringify(svp) + "\n";
+}
+
+// --- VOCALOID VSQX4 XML ---
+
+function vsqxCdata(value) {
+  return `<![CDATA[${String(value ?? "").replace(/\]\]>/g, "]]]]><![CDATA[>")}]]>`;
+}
+
+const VSQX_PART_STYLE = [
+  ["accent", 50], ["bendDep", 0], ["bendLen", 0], ["decay", 50],
+  ["fallPort", 0], ["opening", 127], ["risePort", 0],
+];
+const VSQX_NOTE_STYLE = [
+  ["accent", 50], ["bendDep", 0], ["bendLen", 0], ["decay", 50],
+  ["fallPort", 0], ["opening", 127], ["risePort", 0], ["vibLen", 0], ["vibType", 0],
+];
+
+function vsqxStyleXml(indent, entries) {
+  return entries.map(([id, value]) => `${indent}<v id="${id}">${value}</v>`).join("\n");
+}
+
+const VSQX_PORTAMENTO_MAX_PERCENT = 0.15;
+const VSQX_BREAK_TICKS = 480;
+
+function vsqxVocaloidInterpolation(r) {
+  return r <= 0.5 ? Math.sin(r * Math.PI) / 2 : r;
+}
+
+function buildVsqxSecondsAtTick(project, bpm) {
+  const raw = (Array.isArray(project.tempos) && project.tempos.length ? project.tempos : [{ tickPosition: 0, bpm }])
+    .filter((t) => t && Number.isFinite(Number(t.bpm)) && Number(t.bpm) > 0)
+    .map((t) => ({ tick: Math.max(0, Number(t.tickPosition) || 0), bpm: Number(t.bpm) }))
+    .sort((a, b) => a.tick - b.tick);
+  if (!raw.length) raw.push({ tick: 0, bpm: 120 });
+  if (raw[0].tick > 0) raw.unshift({ tick: 0, bpm: raw[0].bpm });
+  const points = [];
+  let prevTick = 0;
+  let prevSec = 0;
+  let activeBpm = raw[0].bpm;
+  for (const tempo of raw) {
+    if (tempo.tick > prevTick) {
+      prevSec += ((tempo.tick - prevTick) * 60) / (activeBpm * 480);
+      prevTick = tempo.tick;
+    }
+    activeBpm = tempo.bpm;
+    points.push({ tick: prevTick, sec: prevSec, bpm: activeBpm });
+  }
+  return (tick) => {
+    const t = Number(tick) || 0;
+    let lo = 0;
+    let hi = points.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (points[mid].tick <= t) lo = mid;
+      else hi = mid - 1;
+    }
+    const seg = points[lo];
+    return seg.sec + ((t - seg.tick) * 60) / (seg.bpm * 480);
+  };
+}
+
+// Simulates VOCALOID's automatic portamento base pitch between adjacent notes
+// (same model as LibreSVIP/UtaFormatix' relative pitch conversion). PIT is
+// then written relative to this base instead of the fixed note key.
+function buildVsqxBasePitchSimulator(notes, secondsAtTick) {
+  if (!notes.length) return null;
+  const first = notes[0];
+  let current = first;
+  let currentHead = secondsAtTick(current.tickOn);
+  let currentDur = secondsAtTick(current.tickOff) - currentHead;
+  const maxPortamentoTicks = (note) => {
+    const length = note.tickOff - note.tickOn;
+    let ticks = VSQX_PORTAMENTO_MAX_PERCENT * length;
+    if (ticks >= 60) ticks = 60;
+    else if (length <= 120) ticks = length / 2;
+    const startTick = Math.trunc(note.tickOff - ticks * 1.4);
+    const endTick = Math.trunc(note.tickOff - ticks * 0.4);
+    const time = secondsAtTick(endTick) - secondsAtTick(startTick);
+    return { ticks, time };
+  };
+  let maxPorta = maxPortamentoTicks(current);
+  let currentPortamento = Math.min(currentDur * VSQX_PORTAMENTO_MAX_PERCENT, maxPorta.time);
+  const intervals = [];
+  const addConst = (start, end, key) => {
+    if (!(end > start)) return;
+    intervals.push({ start, end, key0: key, key1: key, glide: false });
+  };
+  const addGlide = (start, end, key0, key1) => {
+    if (!(end > start)) return;
+    intervals.push({ start, end, key0, key1, glide: key0 !== key1 });
+  };
+  addConst(0, currentHead, current.key);
+  let prevEnd = currentHead;
+  for (let ni = 1; ni < notes.length; ni++) {
+    const next = notes[ni];
+    if (current.tickOff > next.tickOn) continue;
+    if (next.tickOn - current.tickOff >= VSQX_BREAK_TICKS) maxPorta = { ...maxPorta, time: 0 };
+    const nextHead = secondsAtTick(next.tickOn);
+    const nextDur = secondsAtTick(next.tickOff) - nextHead;
+    if (next.tickOn > current.tickOff) {
+      const currentTail = secondsAtTick(current.tickOff);
+      if (prevEnd < currentTail) addConst(prevEnd, currentTail, current.key);
+      current = next;
+      currentHead = nextHead;
+      currentDur = nextDur;
+      maxPorta = maxPortamentoTicks(current);
+      currentPortamento = Math.min(currentDur * VSQX_PORTAMENTO_MAX_PERCENT, maxPorta.time);
+      prevEnd = currentHead;
+      continue;
+    }
+    const nextPortamento = Math.min(nextDur * VSQX_PORTAMENTO_MAX_PERCENT, maxPorta.time);
+    const middlePos = (next.lyric === "-" ? current.tickOff : (next.tickOn + current.tickOff) / 2)
+      - maxPorta.ticks * 0.4;
+    const middleTick = Math.trunc(middlePos);
+    const interval = secondsAtTick(middleTick) - secondsAtTick(Math.trunc(middlePos - maxPorta.ticks));
+    const middle = secondsAtTick(middleTick);
+    let start;
+    let end;
+    if (interval <= maxPorta.time) {
+      start = middle - currentPortamento;
+      end = middle + nextPortamento;
+    } else {
+      start = middle - maxPorta.time;
+      end = middle + maxPorta.time;
+    }
+    const segStart = Math.max(start, prevEnd);
+    addConst(prevEnd, segStart, current.key);
+    if (current.key === next.key) addConst(segStart, end, current.key);
+    else addGlide(segStart, end, current.key, next.key);
+    current = next;
+    currentHead = nextHead;
+    currentDur = nextDur;
+    currentPortamento = nextPortamento;
+    prevEnd = end;
+    maxPorta = maxPortamentoTicks(current);
+  }
+  addConst(prevEnd, Infinity, current.key);
+  intervals.sort((a, b) => a.start - b.start);
+  return (tick) => {
+    const sec = secondsAtTick(tick);
+    let lo = 0;
+    let hi = intervals.length - 1;
+    let idx = -1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (intervals[mid].start <= sec) {
+        idx = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    if (idx < 0) return intervals[0]?.key0 ?? notes[0].key;
+    const seg = intervals[idx];
+    if (!seg.glide || sec >= seg.end) return seg.glide && sec >= seg.end ? seg.key1 : seg.key0;
+    const r = (sec - seg.start) / Math.max(1e-9, seg.end - seg.start);
+    return seg.key0 + (seg.key1 - seg.key0) * vsqxVocaloidInterpolation(r);
+  };
+}
+
+function buildVsqxPitchControls(notes, pitch, secondsAtTick) {
+  if (!notes.length || !pitch || !Array.isArray(pitch.ticks) || !Array.isArray(pitch.values) || !pitch.ticks.length) return "";
+  const baseAtTick = buildVsqxBasePitchSimulator(notes, secondsAtTick);
+  const points = [];
+  for (let i = 0; i < pitch.ticks.length; i++) {
+    const tick = Number(pitch.ticks[i]);
+    const value = Number(pitch.values[i]);
+    if (!Number.isFinite(tick) || !Number.isFinite(value)) continue;
+    const active = findActiveNote(notes, tick);
+    if (!active) continue;
+    const absMidi = pitch.isAbsolute === false ? active.key + value : value;
+    const base = baseAtTick ? baseAtTick(tick) : active.key;
+    if (!Number.isFinite(absMidi) || !Number.isFinite(base)) continue;
+    points.push({ tick: Math.max(0, Math.round(tick)), dev: absMidi - base });
+  }
+  if (!points.length) return "";
+
+  // Split into sections separated by long gaps, matching Vocaloid's PBS
+  // sectioning so each section gets a suitable sensitivity range.
+  const sections = [];
+  for (const point of points) {
+    const last = sections[sections.length - 1];
+    if (!last || point.tick - last[last.length - 1].tick >= VSQX_BREAK_TICKS) {
+      sections.push([point]);
+    } else {
+      last.push(point);
+    }
+  }
+  const controls = [];
+  for (const section of sections) {
+    let maxAbs = 0;
+    for (const point of section) maxAbs = Math.max(maxAbs, Math.abs(point.dev));
+    const pbs = Math.max(2, Math.min(24, Math.ceil(maxAbs)));
+    if (pbs > 2) {
+      controls.push({ tick: section[0].tick, id: "S", value: pbs, order: 0 });
+      controls.push({ tick: section[section.length - 1].tick + VSQX_BREAK_TICKS / 2, id: "S", value: 2, order: 0 });
+    }
+    for (const point of section) {
+      const pit = Math.max(-8191, Math.min(8191, Math.round((point.dev * 8191) / pbs)));
+      controls.push({ tick: point.tick, id: "P", value: pit, order: 1 });
+    }
+  }
+  controls.sort((a, b) => a.tick - b.tick || a.order - b.order);
+  const lines = [];
+  for (const control of controls) {
+    lines.push("            <cc>");
+    lines.push(`                <t>${control.tick}</t>`);
+    lines.push(`                <v id="${control.id}">${control.value}</v>`);
+    lines.push("            </cc>");
+  }
+  return lines.join("\n");
+}
+
+export function irToVocaloidVsqx(ir) {
+  const project = ir?.project || {};
+  const track = project.tracks?.[0] || {};
+  const bpm = getBpm(ir);
+  const resolution = 480;
+  const rawTimeSignatures = Array.isArray(project.timeSignatures) && project.timeSignatures.length
+    ? project.timeSignatures
+    : [{ measurePosition: 0, numerator: 4, denominator: 4 }];
+  const timeSignatures = rawTimeSignatures
+    .filter((ts) => ts && Number.isFinite(Number(ts.numerator)) && Number.isFinite(Number(ts.denominator)))
+    .map((ts) => ({
+      measurePosition: Math.max(0, Math.round(Number(ts.measurePosition) || 0)),
+      numerator: Math.max(1, Math.round(Number(ts.numerator))),
+      denominator: Math.max(1, Math.round(Number(ts.denominator))),
+    }))
+    .sort((a, b) => a.measurePosition - b.measurePosition);
+  if (!timeSignatures.length) timeSignatures.push({ measurePosition: 0, numerator: 4, denominator: 4 });
+  const measurePrefix = Math.max(1, Math.round(Number(project.measurePrefix) || 0));
+  const ticksInMeasure = Math.max(1, Math.round((resolution * 4 * timeSignatures[0].numerator) / timeSignatures[0].denominator));
+  const tickPrefix = ticksInMeasure * measurePrefix;
+
+  const notes = (track.notes || [])
+    .filter((n) => n && Number.isFinite(n.tickOn) && Number.isFinite(n.tickOff)
+      && Number.isFinite(n.key) && n.tickOff > n.tickOn)
+    .map((n) => {
+      const tickOn = Math.max(0, Math.round(n.tickOn));
+      const tickOff = Math.max(tickOn + 1, Math.round(n.tickOff));
+      return {
+        tickOn,
+        tickOff,
+        key: Math.max(0, Math.min(127, Math.round(n.key))),
+        lyric: String(n.lyric ?? ""),
+      };
+    })
+    .sort((a, b) => a.tickOn - b.tickOn || a.tickOff - b.tickOff);
+  const playTime = notes.reduce((max, n) => Math.max(max, n.tickOff), 0);
+
+  const rawTempos = Array.isArray(project.tempos) && project.tempos.length
+    ? project.tempos
+    : [{ tickPosition: 0, bpm }];
+  const tempos = rawTempos
+    .filter((t) => t && Number.isFinite(Number(t.bpm)) && Number(t.bpm) > 0)
+    .map((t, index) => ({
+      tickPosition: index === 0 ? 0 : Math.max(0, Math.round(Number(t.tickPosition) || 0)) + tickPrefix,
+      bpm: Number(t.bpm),
+    }))
+    .sort((a, b) => a.tickPosition - b.tickPosition);
+  if (!tempos.length) tempos.push({ tickPosition: 0, bpm: 120 });
+
+  const timeSigXml = timeSignatures.map((ts, index) => {
+    const measure = index === 0 ? 0 : ts.measurePosition + measurePrefix;
+    return [
+      "        <timeSig>",
+      `            <m>${measure}</m>`,
+      `            <nu>${ts.numerator}</nu>`,
+      `            <de>${ts.denominator}</de>`,
+      "        </timeSig>",
+    ].join("\n");
+  }).join("\n");
+  const tempoXml = tempos.map((tempo) => [
+    "        <tempo>",
+    `            <t>${tempo.tickPosition}</t>`,
+    `            <v>${Math.max(1, Math.round(tempo.bpm * 100))}</v>`,
+    "        </tempo>",
+  ].join("\n")).join("\n");
+
+  const secondsAtTick = buildVsqxSecondsAtTick(project, bpm);
+
+  const noteXml = notes.map((note) => {
+    const isContinuation = note.lyric === "-";
+    const phonemes = isContinuation ? null : pinyinToVocaloidPhonemes(note.lyric);
+    const phonemeLine = isContinuation
+      ? "                <p><![CDATA[-]]></p>"
+      : phonemes
+        ? `                <p lock="1">${vsqxCdata(phonemes)}</p>`
+        : "                <p><![CDATA[a]]></p>";
+    return [
+      "            <note>",
+      `                <t>${note.tickOn}</t>`,
+      `                <dur>${note.tickOff - note.tickOn}</dur>`,
+      `                <n>${note.key}</n>`,
+      "                <v>64</v>",
+      `                <y>${vsqxCdata(note.lyric)}</y>`,
+      phonemeLine,
+      "                <nStyle>",
+      vsqxStyleXml("                    ", VSQX_NOTE_STYLE),
+      "                </nStyle>",
+      "            </note>",
+    ].join("\n");
+  }).join("\n");
+
+  const pitchControlsXml = buildVsqxPitchControls(notes, track.pitch, secondsAtTick);
+  const partXml = notes.length ? [
+    "        <vsPart>",
+    `            <t>${tickPrefix}</t>`,
+    `            <playTime>${playTime}</playTime>`,
+    `            <name>${vsqxCdata(track.name || "vocal")}</name>`,
+    `            <comment>${vsqxCdata("")}</comment>`,
+    "            <sPlug>",
+    "                <id><![CDATA[ACA9C502-A04B-42b5-B2EB-5CEA36D16FCE]]></id>",
+    "                <name><![CDATA[VOCALOID2 Compatible Style]]></name>",
+    "                <version><![CDATA[3.0.0.1]]></version>",
+    "            </sPlug>",
+    "            <pStyle>",
+    vsqxStyleXml("                ", VSQX_PART_STYLE),
+    "            </pStyle>",
+    "            <singer>",
+    "                <t>0</t>",
+    "                <bs>4</bs>",
+    "                <pc>0</pc>",
+    "            </singer>",
+    pitchControlsXml,
+    noteXml,
+    "            <plane>0</plane>",
+    "        </vsPart>",
+  ].filter(Boolean).join("\n") : "";
+
+  const projectName = String(project.name || track.name || "untitled");
+  const trackName = String(track.name || "vocal");
+  const lines = [
+    '<?xml version="1.0" encoding="UTF-8" standalone="no"?>',
+    '<vsq4 xmlns="http://www.yamaha.co.jp/vocaloid/schema/vsq4/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"',
+    '      xsi:schemaLocation="http://www.yamaha.co.jp/vocaloid/schema/vsq4/ vsq4.xsd">',
+    "    <vender><![CDATA[Yamaha corporation]]></vender>",
+    "    <version><![CDATA[4.0.0.3]]></version>",
+    "    <vVoiceTable>",
+    "        <vVoice>",
+    "            <bs>4</bs>",
+    "            <pc>0</pc>",
+    "            <id><![CDATA[BEY8C2TZLDXHZECF]]></id>",
+    "            <name><![CDATA[XinhuaV4CHN]]></name>",
+    "            <vPrm>",
+    "                <bre>0</bre>",
+    "                <bri>0</bri>",
+    "                <cle>0</cle>",
+    "                <gen>0</gen>",
+    "                <ope>0</ope>",
+    "            </vPrm>",
+    "        </vVoice>",
+    "    </vVoiceTable>",
+    "    <mixer>",
+    "        <masterUnit>",
+    "            <oDev>0</oDev>",
+    "            <rLvl>0</rLvl>",
+    "            <vol>0</vol>",
+    "        </masterUnit>",
+    "        <vsUnit>",
+    "            <tNo>0</tNo>",
+    "            <iGin>0</iGin>",
+    "            <sLvl>-898</sLvl>",
+    "            <sEnable>0</sEnable>",
+    "            <m>0</m>",
+    "            <s>0</s>",
+    "            <pan>64</pan>",
+    "            <vol>0</vol>",
+    "        </vsUnit>",
+    "        <monoUnit>",
+    "            <iGin>0</iGin>",
+    "            <sLvl>-898</sLvl>",
+    "            <sEnable>0</sEnable>",
+    "            <m>0</m>",
+    "            <s>0</s>",
+    "            <pan>64</pan>",
+    "            <vol>0</vol>",
+    "        </monoUnit>",
+    "        <stUnit>",
+    "            <iGin>0</iGin>",
+    "            <m>0</m>",
+    "            <s>0</s>",
+    "            <vol>-129</vol>",
+    "        </stUnit>",
+    "    </mixer>",
+    "    <masterTrack>",
+    `        <seqName>${vsqxCdata(projectName)}</seqName>`,
+    `        <comment>${vsqxCdata("")}</comment>`,
+    `        <resolution>${resolution}</resolution>`,
+    `        <preMeasure>${measurePrefix}</preMeasure>`,
+    timeSigXml,
+    tempoXml,
+    "    </masterTrack>",
+    "    <vsTrack>",
+    "        <tNo>0</tNo>",
+    `        <name>${vsqxCdata(trackName)}</name>`,
+    `        <comment>${vsqxCdata("")}</comment>`,
+    partXml,
+    "    </vsTrack>",
+    "    <monoTrack>",
+    "    </monoTrack>",
+    "    <stTrack>",
+    "    </stTrack>",
+    "    <aux>",
+    "        <id><![CDATA[AUX_VST_HOST_CHUNK_INFO]]></id>",
+    "        <content><![CDATA[VlNDSwAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=]]></content>",
+    "    </aux>",
+    "</vsq4>",
+  ].filter(Boolean);
+  return lines.join("\n") + "\n";
 }

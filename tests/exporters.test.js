@@ -6,6 +6,7 @@ import {
   normalizeXStudioNotes,
   irToXStudioSvip3,
   irToSynthVSvp,
+  irToVocaloidVsqx,
 } from "../web/js/exporters.js";
 
 function makeIr(notes = null) {
@@ -99,4 +100,62 @@ test("irToSynthVSvp writes version 182 project, pinyin notes, pitchControls, and
   assert.equal(svp.renderConfig.filename, "Test _Song_");
   assert.equal(svp.renderConfig.sampleRate, 44100);
   assert.equal(svp.renderConfig.bitDepth, 16);
+});
+
+test("irToVocaloidVsqx writes VSQX4 XML with notes, lyrics, tempo, and PBS/PIT pitch controls", () => {
+  const xml = irToVocaloidVsqx(makeIr());
+  assert.match(xml, /^<\?xml version="1\.0" encoding="UTF-8" standalone="no"\?>/);
+  assert.match(xml, /<vsq4 xmlns="http:\/\/www\.yamaha\.co\.jp\/vocaloid\/schema\/vsq4\/"/);
+  assert.match(xml, /<resolution>480<\/resolution>/);
+  assert.match(xml, /<preMeasure>1<\/preMeasure>/);
+  assert.match(xml, /<t>0<\/t>\s*<v>12000<\/v>/);
+  assert.match(xml, /<t>1920<\/t>\s*<playTime>1440<\/playTime>/);
+  assert.match(xml, /<name><!\[CDATA\[Lead\]\]><\/name>/);
+  assert.match(xml, /<vVoice>\s*<bs>4<\/bs>\s*<pc>0<\/pc>\s*<id><!\[CDATA\[BEY8C2TZLDXHZECF\]\]><\/id>\s*<name><!\[CDATA\[XinhuaV4CHN\]\]><\/name>/);
+  assert.match(xml, /<singer>\s*<t>0<\/t>\s*<bs>4<\/bs>\s*<pc>0<\/pc>\s*<\/singer>/);
+  assert.match(xml, /<y><!\[CDATA\[ni\]\]><\/y>/);
+  assert.match(xml, /<y><!\[CDATA\[hao\]\]><\/y>/);
+  assert.match(xml, /<y><!\[CDATA\[-\]\]><\/y>/);
+  assert.match(xml, /<p lock="1"><!\[CDATA\[n i\]\]><\/p>/);
+  assert.match(xml, /<p lock="1"><!\[CDATA\[x AU\]\]><\/p>/);
+  assert.match(xml, /<p><!\[CDATA\[-\]\]><\/p>/);
+  assert.match(xml, /<t>480<\/t>\s*<dur>480<\/dur>\s*<n>64<\/n>/);
+  assert.doesNotMatch(xml, /<v id="T">/);
+  assert.match(xml, /<pStyle>[\s\S]*?<v id="bendDep">0<\/v>[\s\S]*?<v id="bendLen">0<\/v>[\s\S]*?<v id="fallPort">0<\/v>[\s\S]*?<v id="risePort">0<\/v>[\s\S]*?<\/pStyle>/);
+  assert.match(xml, /<nStyle>[\s\S]*?<v id="bendDep">0<\/v>[\s\S]*?<v id="bendLen">0<\/v>[\s\S]*?<v id="fallPort">0<\/v>[\s\S]*?<v id="risePort">0<\/v>[\s\S]*?<v id="vibLen">0<\/v>[\s\S]*?<v id="vibType">0<\/v>/);
+  assert.match(xml, /<v id="S">3<\/v>/);
+  assert.match(xml, /<v id="P">-7645<\/v>/);
+  assert.match(xml, /<v id="P">-2730<\/v>/);
+  assert.match(xml, /<v id="P">0<\/v>/);
+  assert.match(xml, /<t>1560<\/t>\s*<v id="S">2<\/v>/);
+  assert.match(xml, /<plane>0<\/plane>/);
+  assert.ok(xml.trimEnd().endsWith("</vsq4>"));
+});
+
+test("irToVocaloidVsqx compensates Vocaloid automatic portamento at note boundaries", () => {
+  const ir = makeIr([
+    { key: 60, tickOn: 0, tickOff: 480, lyric: "a", phoneme: "a" },
+    { key: 64, tickOn: 480, tickOff: 960, lyric: "b", phoneme: "b" },
+  ]);
+  ir.project.tracks[0].pitch = {
+    ticks: [0, 120, 240, 360, 480, 600, 720, 840, 960],
+    values: [60, 60, 60, 60, 64, 64, 64, 64, 64],
+    isAbsolute: true,
+  };
+  const xml = irToVocaloidVsqx(ir);
+  const controls = [...xml.matchAll(/<cc>\s*<t>(\d+)<\/t>\s*<v id="([SP])">(-?\d+)<\/v>\s*<\/cc>/g)]
+    .map((m) => ({ tick: Number(m[1]), id: m[2], value: Number(m[3]) }));
+  const boundaryPit = controls.find((c) => c.tick === 480 && c.id === "P");
+  assert.ok(boundaryPit, "boundary PIT control exists");
+  assert.ok(boundaryPit.value > 0, `PIT should compensate delayed portamento, got ${boundaryPit.value}`);
+});
+
+test("irToVocaloidVsqx handles continuation and empty projects without invalid duration", () => {
+  const empty = irToVocaloidVsqx({ project: { name: "Empty", tracks: [{ name: "T", notes: [] }], tempos: [{ tickPosition: 0, bpm: 120 }] } });
+  assert.match(empty, /<seqName><!\[CDATA\[Empty\]\]><\/seqName>/);
+  assert.doesNotMatch(empty, /<note>/);
+  const tiny = irToVocaloidVsqx(makeIr([
+    { key: 60, tickOn: 0, tickOff: 1, lyric: "a", phoneme: "a" },
+  ]));
+  assert.match(tiny, /<t>0<\/t>\s*<dur>1<\/dur>/);
 });

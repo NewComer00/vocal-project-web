@@ -1,9 +1,9 @@
 // Vocal Project Web: recording/upload -> PinyinASR + hybrid pitch + GAME notes
-// -> vocal project (OpenUtau .ustx / X Studio 3 .svip3 / SynthV 2 .svp / UtaFormatix .ufdata).
+// -> vocal project (OpenUtau .ustx / X Studio 3 .svip3 / SynthV 2 .svp / VOCALOID .vsqx / UtaFormatix .ufdata).
 import { extractHanzi, alignTranscript, chooseReading, applyContextualReadingOverrides } from "./align.js";
 import { synthesizeEdgeTts } from "./tts.js";
 import { buildVocalProject, midiToName, hzToMidi, samplePitchSplice, VOICED_CONFIDENCE_THRESHOLD } from "./project.js";
-import { irToOpenUtauUstx, irToSynthVSvp, irToUfData, irToXStudioSvip3 } from "./exporters.js";
+import { irToOpenUtauUstx, irToSynthVSvp, irToUfData, irToXStudioSvip3, irToVocaloidVsqx } from "./exporters.js";
 import { ASSET_MODE } from "./asset_config.js";
 
 const SAMPLE_RATE = 16000;
@@ -157,11 +157,12 @@ const INFO_NODES = {
     num: "06",
     title: "多格式工程导出",
     subtitle: "浏览器本地下载",
-    description: "将统一 IR 编码为 OpenUtau、X Studio 3、Synthesizer V 2 与 UtaFormatix Data。",
+    description: "将统一 IR 编码为 OpenUtau、X Studio 3、Synthesizer V 2、VOCALOID 与 UtaFormatix Data。",
     bullets: [
       "OpenUtau .ustx：YAML + 拼音歌词 + pitd 音高曲线，补偿 OpenUtau 连音/snap_first 基础音高。",
       "X Studio 3 .svip3：protobuf，含拼音歌词与 edited_pitch_line，并自动保证音符 ≥60 ms。",
       "Synthesizer V 2 .svp：JSON，含拼音歌词、Mandarin 语言设置与连续 pitchControls 音高曲线。",
+      "VOCALOID .vsqx：VSQX4 XML，含拼音歌词、PBS/PIT 音高控制曲线。",
       "UtaFormatix Data .ufdata：JSON 中间格式；所有文件均由浏览器本地生成并下载。",
     ],
     files: "exporters.js · app.js",
@@ -343,6 +344,7 @@ const els = {
   downloadUstx: $("download-ustx"),
   downloadSvip3: $("download-svip3"),
   downloadSvp: $("download-svp"),
+  downloadVsqx: $("download-vsqx"),
   downloadUfdata: $("download-ufdata"),
   resultSummary: $("result-summary"),
   resultPitchSummary: $("result-pitch-summary"),
@@ -1198,6 +1200,7 @@ function updateControls() {
   els.downloadUstx.disabled = !hasProject;
   els.downloadSvip3.disabled = !hasProject;
   els.downloadSvp.disabled = !hasProject;
+  els.downloadVsqx.disabled = !hasProject;
   els.downloadUfdata.disabled = !hasProject;
   if (els.clearModelCache) {
     els.clearModelCache.disabled = !state.ready || state.busy || state.recording || state.clearingModelCache;
@@ -2683,6 +2686,13 @@ els.downloadSvp.addEventListener("click", () => {
   const name = `${safeBaseName()}.svp`;
   downloadBlob(name, new Blob([text], { type: "application/json;charset=utf-8" }));
   log(`已导出 Synthesizer V Studio 2：${name}`);
+});
+els.downloadVsqx.addEventListener("click", () => {
+  if (!state.project) return;
+  const text = irToVocaloidVsqx(state.project.ir);
+  const name = `${safeBaseName()}.vsqx`;
+  downloadBlob(name, new Blob([text], { type: "application/xml;charset=utf-8" }));
+  log(`已导出 VOCALOID：${name}`);
 });
 els.downloadUfdata.addEventListener("click", () => {
   if (!state.project) return;

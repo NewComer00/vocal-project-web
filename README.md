@@ -12,7 +12,7 @@
 - 输入：录音、上传音频（≤60 秒）、在线 Edge TTS。
 - 拼音：PinyinASR 识别，可选参考文本修正，输出歌词为拼音。
 - 音高与音符：RMVPE + SwiftF0 混合音高曲线，GAME 音符提取。
-- 预览与导出：Canvas 音高/音符可视化；支持 OpenUtau / X Studio / Synthesizer V Studio 2 / UtaFormatix。
+- 预览与导出：Canvas 音高/音符可视化；支持 OpenUtau / X Studio / Synthesizer V Studio 2 / VOCALOID / UtaFormatix。
 - 离线：可安装为本地应用；首次在线加载并缓存模型后可断网使用（在线 TTS 仍需联网）；也支持全量纯静态包离线运行，见[离线模式](#离线模式)。
 - 内置示例：古诗词、抽象梗音频与人声曲（明天会更好、茉莉花、送别）。
 
@@ -23,6 +23,7 @@
 | OpenUtau | `.ustx` |
 | X Studio 3 | `.svip3` |
 | Synthesizer V Studio 2 | `.svp` |
+| VOCALOID (VSQX4) | `.vsqx` |
 | UtaFormatix Data | `.ufdata` |
 
 ## 快速开始

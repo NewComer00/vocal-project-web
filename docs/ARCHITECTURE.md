@@ -33,6 +33,7 @@
 | OpenUtau | `.ustx` | USTX 0.6 YAML；480 tick/拍；`pitd` 为相对基础音高的 cents（每 5 tick）；使用 Standard portamento（`x: -40/+40 ms`、`io`、`snap_first`）并先修正音符长度（最短 15 tick）再模拟连音生成 `pitd`；歌词为拼音，连音 `+`。 |
 | X Studio 3 | `.svip3` | `xstudio.proto.Svip3Project` protobuf；音符含 `lyric`/`pronouncing` 拼音与连音 `-`，音高写入 `edited_pitch_line`；短于 60 ms 的音符自动借长度/补足，超过 6 s 标 `TOO_LONG`；不改动其它导出格式的时序。 |
 | Synthesizer V Studio 2 | `.svp` | `version: 182` JSON；1,470,000 blick / 480 PPQN；`mainGroup.notes` 保留 GAME 时序与拼音歌词；`pitchControls` 按 5 tick 写入绝对音高曲线；`mainRef.database` 强制 Mandarin/xsampa；44.1 kHz / 16-bit 单声道。 |
+| VOCALOID | `.vsqx` | VSQX4 XML（`vsq4` 命名空间）；480 tick/拍、preMeasure=1；拼音歌词写入 `<y>`，连音 `-`；默认声库为中文 `XinhuaV4CHN`（`bs=4, pc=0`），使 Vocaloid 以中文（zho）音素体系解析 `<p>`；`<p>` 由 `web/js/vocaloid_phonemes.js` 按 VOCALOID5 Reference Manual 第 74–76 页中文音素表映射并写入 `lock="1"`（未覆盖音节保持未锁定回退）；不写入 `Portamento Timing` 控制，note/part style 固定为 `bendDep=0`、`bendLen=0`、`fallPort=0`、`risePort=0`、`vibLen=0`、`vibType=0`；绝对音高曲线先按 VOCALOID 自动 portamento 模型（0.15 倍音符时长 / 最大 60 tick、`sin` 前半段插值、间隔 ≥480 tick 断开）扣除基础音高，再通过分段的 `PBS`（≥2，按最大偏差自动选择，段末复位为 2）与 `PIT` 控制点写入 `vsPart`。 |
 | 中间格式 | `.ufdata` | UtaFormatix Data v1 JSON：音符与 `pitch{ticks,values,isAbsolute:true}` 曲线，可直接用 UtaFormatix3 转换。 |
 
 ## 界面
@@ -128,7 +129,7 @@ vocal-project-web/
 - GAME 按静音切段推理；长音频/连续无停顿会显著增加耗时与内存，建议控制在 60 秒内。GAME 提取旋律音符，与纯朗读的首尾/辅音位置可能有偏差。
 - 一个 token 可对应一个主音符加若干连音，多个 token 不共享同一音符；漏检音节先尝试局部调参，全部失败才跳过。
 - Canvas/导出的连续音高曲线来自 hybrid RMVPE+SwiftF0，音符键来自 GAME；二者可能有少量偏差。
-- X Studio 3 与 Synthesizer V Studio 2 工程已通过对应 schema/解析器校验；导入时请选择可用中文声库，实际渲染以软件为准。
+- X Studio 3、Synthesizer V Studio 2 与 VOCALOID `.vsqx` 工程已通过对应格式/XML 结构校验；导入时请选择可用中文声库，实际渲染以软件为准。
 - OpenUtau `.ustx` 已通过 YAML/字段校验；实际渲染取决于所选声库与 phonemizer；`pitd` 限幅 ±1200 cents，单音符内超过 ±12 半音的滑音会被截断。
 - 参考文本只用于对齐和修正拼音，不改歌词文字、不增删时序；“文本匹配：x/y 字”不代表每个音节都有音符。
 - PinyinASR 为无调模型，存在同音/近音误差；词表用 `v` 表示 lü/nü（`lv`/`lve`/`nv`/`nve`），j/q/x/y 后的 ü 写为 `u`。
