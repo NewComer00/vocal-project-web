@@ -39,6 +39,7 @@ const RMVPE_SIZE = 9011966;
 const RMVPE_SHA256 = "2b1c01998b27ee08fe310aa2d684fad36e8d08fc23690ae6930cf78e6acb94e6";
 const SWIFT_F0_CANDIDATES = [
   { url: "https://cdn.jsdelivr.net/gh/lars76/swift-f0@v0.1.2/swift_f0/model.onnx", host: "cdn.jsdelivr.net", label: "jsDelivr", isMirror: false },
+  { url: "https://gh-proxy.com/https://raw.githubusercontent.com/lars76/swift-f0/v0.1.2/swift_f0/model.onnx", host: "gh-proxy.com", label: "gh-proxy", isMirror: false },
   { url: "https://raw.githubusercontent.com/lars76/swift-f0/v0.1.2/swift_f0/model.onnx", host: "raw.githubusercontent.com", label: "GitHub Raw", isMirror: false },
 ];
 const SWIFT_SIZE = 399114;
@@ -50,6 +51,7 @@ const ORT_WASM_SIZE = 14848852;
 const ORT_WASM_SHA256 = "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d";
 const ORT_WASM_CDN_CANDIDATES = [
   { url: "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm", host: "cdn.jsdelivr.net", label: "jsDelivr", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
+  { url: "https://registry.npmmirror.com/onnxruntime-web/1.31.1/files/dist/ort-wasm-simd-threaded.wasm", host: "registry.npmmirror.com", label: "npmmirror 中国镜像", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
   { url: "https://fastly.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm", host: "fastly.jsdelivr.net", label: "jsDelivr Fastly", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
   { url: "https://gcore.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm", host: "gcore.jsdelivr.net", label: "jsDelivr Gcore", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
   { url: "https://unpkg.com/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm", host: "unpkg.com", label: "unpkg", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
@@ -58,6 +60,7 @@ const PINYIN_PRO_SIZE = 325698;
 const PINYIN_PRO_SHA256 = "a488173470768ace074c3c4fffbb880e83523b3aa9598a8147c930e7f2d5c7dc";
 const PINYIN_PRO_CDN_CANDIDATES = [
   { url: "https://cdn.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js", host: "cdn.jsdelivr.net", label: "jsDelivr", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
+  { url: "https://registry.npmmirror.com/pinyin-pro/3.29.5/files/dist/index.js", host: "registry.npmmirror.com", label: "npmmirror 中国镜像", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
   { url: "https://fastly.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js", host: "fastly.jsdelivr.net", label: "jsDelivr Fastly", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
   { url: "https://gcore.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js", host: "gcore.jsdelivr.net", label: "jsDelivr Gcore", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },
   { url: "https://unpkg.com/pinyin-pro@3.29.5/dist/index.js", host: "unpkg.com", label: "unpkg", isMirror: false, connectTimeoutMs: 8000, stallMs: 15000 },

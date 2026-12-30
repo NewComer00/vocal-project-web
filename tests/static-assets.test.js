@@ -48,6 +48,12 @@ test("static asset manifest covers all remote runtime assets and matches worker 
     assert.ok(worker.includes(String(asset.size)), `worker missing size ${asset.size} for ${asset.localPath}`);
     assert.ok(worker.includes(asset.sha256), `worker missing sha256 for ${asset.localPath}`);
   }
+  const byId = Object.fromEntries(manifest.assets.map((a) => [a.id, a]));
+  assert.ok(byId["vendor/ort/ort-wasm-simd-threaded.wasm"].urls.includes("https://registry.npmmirror.com/onnxruntime-web/1.31.1/files/dist/ort-wasm-simd-threaded.wasm"));
+  assert.ok(byId["vendor/pinyin-pro/index.js"].urls.includes("https://registry.npmmirror.com/pinyin-pro/3.29.5/files/dist/index.js"));
+  assert.ok(byId["swift-f0/model.onnx"].urls.includes("https://gh-proxy.com/https://raw.githubusercontent.com/lars76/swift-f0/v0.1.2/swift_f0/model.onnx"));
+  assert.ok(worker.includes("https://registry.npmmirror.com/onnxruntime-web/1.31.1/files/dist/ort-wasm-simd-threaded.wasm"));
+  assert.ok(worker.includes("https://gh-proxy.com/https://raw.githubusercontent.com/lars76/swift-f0/v0.1.2/swift_f0/model.onnx"));
 });
 
 test("build script stages static assets, verifies hashes, and switches mode to local", () => {

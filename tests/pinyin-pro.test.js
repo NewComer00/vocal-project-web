@@ -13,6 +13,7 @@ test("pinyin-pro is fetched dynamically from CDN with integrity and cached", () 
   assert.match(worker, /const PINYIN_PRO_SHA256 = "a488173470768ace074c3c4fffbb880e83523b3aa9598a8147c930e7f2d5c7dc";/);
   const cdnUrls = [
     "https://cdn.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js",
+    "https://registry.npmmirror.com/pinyin-pro/3.29.5/files/dist/index.js",
     "https://fastly.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js",
     "https://gcore.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js",
     "https://unpkg.com/pinyin-pro@3.29.5/dist/index.js",

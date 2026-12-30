@@ -31,6 +31,7 @@
       "sha256": "fa91bb45512b90339cf4b00a599ba8fe3a253c46419fcfe6b46df77a8a8336a5",
       "urls": [
         "https://cdn.jsdelivr.net/gh/lars76/swift-f0@v0.1.2/swift_f0/model.onnx",
+        "https://gh-proxy.com/https://raw.githubusercontent.com/lars76/swift-f0/v0.1.2/swift_f0/model.onnx",
         "https://raw.githubusercontent.com/lars76/swift-f0/v0.1.2/swift_f0/model.onnx"
       ]
     },
@@ -86,6 +87,7 @@
       "sha256": "4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d",
       "urls": [
         "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm",
+        "https://registry.npmmirror.com/onnxruntime-web/1.31.1/files/dist/ort-wasm-simd-threaded.wasm",
         "https://fastly.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm",
         "https://gcore.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm",
         "https://unpkg.com/onnxruntime-web@1.31.1/dist/ort-wasm-simd-threaded.wasm"
@@ -99,6 +101,7 @@
       "sha256": "a488173470768ace074c3c4fffbb880e83523b3aa9598a8147c930e7f2d5c7dc",
       "urls": [
         "https://cdn.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js",
+        "https://registry.npmmirror.com/pinyin-pro/3.29.5/files/dist/index.js",
         "https://fastly.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js",
         "https://gcore.jsdelivr.net/npm/pinyin-pro@3.29.5/dist/index.js",
         "https://unpkg.com/pinyin-pro@3.29.5/dist/index.js"

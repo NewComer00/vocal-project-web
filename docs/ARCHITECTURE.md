@@ -8,7 +8,7 @@
    - **录音 / 上传**：wav、mp3、m4a、flac、ogg、webm，解码为 16 kHz（PinyinASR / hybrid 音高）与 44.1 kHz（GAME）单声道，上限 60 秒。
    - **内置 demo**：四首公版古诗词（静夜思 / 春晓 / 相思 / 登鹳雀楼）、五段抽象梗音频（我tm莱纳 / 好果汁 / 你就是歌姬吧 / 哦齁齁齁 / 飞起来）与三首人声曲（明天会更好 / 茉莉花 / 送别），位于输入卡片顶部，一键载入并填入参考文本；音频来源与归属详见 [THIRD_PARTY.md](../THIRD_PARTY.md)。
    - **在线 TTS**：浏览器通过 WebSocket 直连 Microsoft Edge TTS（`web/js/tts.js`，含 Sec-MS-GEC 生成），支持女声/男声、语速/音调/音量、试听与复用试听音频，最多 500 字；合成后自动填入参考文本并分析。
-   - **可选参考文本**：`web/js/align.js` 对齐参考文本与拼音音节并修正识别读音（u/v 等效）；优先用 `pinyin-pro` 的上下文短语消歧决定多音字读音（如“夕阳”读 xi、“长亭”读 chang；首次使用时从 jsDelivr / unpkg 下载并校验 SHA-256 后缓存到统一资源缓存），`pinyin_dict.js` 保留为回退词典；另对常见结构助词短语（如“孤独地转”）按语法修正为轻声 `de`，而“地上”仍读 `di`。最终歌词仍为拼音，未匹配音节保留并提示。
+   - **可选参考文本**：`web/js/align.js` 对齐参考文本与拼音音节并修正识别读音（u/v 等效）；优先用 `pinyin-pro` 的上下文短语消歧决定多音字读音（如“夕阳”读 xi、“长亭”读 chang；首次使用时从 jsDelivr / npmmirror / unpkg 下载并校验 SHA-256 后缓存到统一资源缓存），`pinyin_dict.js` 保留为回退词典；另对常见结构助词短语（如“孤独地转”）按语法修正为轻声 `de`，而“地上”仍读 `di`。最终歌词仍为拼音，未匹配音节保留并提示。
 
 2. **PinyinASR 识别**（`worker.js` + `refine.js`）
    - INT8 量化 CTC 模型输出无调拼音；20 ms CTC 峰值先由 10 ms RMS 能量包络估计音节区间。
@@ -63,7 +63,7 @@
 - 所有模型/WASM/词表/config 统一走 `loadCachedAsset()`：优先 Cache Storage（`vocal-model-assets-v1`，命中后校验大小与 SHA-256），失败时回退 IndexedDB（`vocal-model-assets-idb-v1`）；下载后校验并写入缓存。旧版缓存不兼容。
 - 资源加载模式由构建期 `web/js/asset_config.js` 的 `ASSET_MODE` 控制：主分支默认 `remote`，只尝试远程候选，不做本地 404 探测；纯静态 Release 包构建时覆盖为 `local`，只读取同源 `models/` 与 `vendor/` 本地路径，不回退远程、不触发 HF 镜像地理查询。
 - PinyinASR / RMVPE / GAME 按 HF 镜像三态从 Hugging Face / hf-mirror.com 下载并自动回退；SwiftF0 优先 jsDelivr（失败回退 GitHub Raw）；本地运行库/词表/config 从同源静态路径获取。模型请求使用 `credentials: omit` + `referrerPolicy: no-referrer`。
-- ONNX Runtime WASM 不随仓库托管，运行时按 `cdn.jsdelivr.net` → `fastly.jsdelivr.net` → `gcore.jsdelivr.net` → `unpkg.com` 顺序下载（8 s 连接超时 / 15 s 停滞超时），校验大小与 SHA-256 后写入 Cache Storage。
+- ONNX Runtime WASM 不随仓库托管，运行时按 `cdn.jsdelivr.net` → `registry.npmmirror.com`（中国镜像）→ `fastly.jsdelivr.net` → `gcore.jsdelivr.net` → `unpkg.com` 顺序下载（8 s 连接超时 / 15 s 停滞超时），校验大小与 SHA-256 后写入 Cache Storage。
 - Rust/WASM 音频模块不随仓库托管，运行时从 `NewComer00/expressive-web` 下载（遵循 HF 镜像三态），校验大小与 SHA-256 后写入 Cache Storage。
 - ≥2 MB 的远程模型由 `web/js/range_download.js` 以 `Range: bytes=0-1023` 探测；支持时按 6 路并发 Range 下载并校验每段 `206`、`Content-Range` 与 `Content-Length`，否则自动回退单流下载并汇总进度。
 

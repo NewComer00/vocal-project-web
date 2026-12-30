@@ -3,7 +3,7 @@
 // this service worker keeps the static app shell, vendor JS and demo audio
 // available offline, and injects COOP/COEP so 4-thread WASM works on GitHub Pages.
 
-const SHELL_VERSION = "vocal-shell-v23";
+const SHELL_VERSION = "vocal-shell-v24";
 const SHELL_CACHE = SHELL_VERSION;
 const SHELL_FILES = [
   "./",
