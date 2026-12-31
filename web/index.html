@@ -41,10 +41,17 @@
   </div>
   <header class="hero">
     <div class="badges" aria-label="technology">
-      <span class="badge">PinyinASR INT8</span>
-      <span class="badge">GAME INT8 DQ</span>
-      <span class="badge">RMVPE + SwiftF0</span>
-      <span class="badge">OpenUtau · X Studio · SynthV 2 · VOCALOID</span>
+      <div class="badge-row">
+        <span class="badge">PinyinASR INT8</span>
+        <span class="badge">GAME INT8 DQ</span>
+        <span class="badge">RMVPE + SwiftF0</span>
+      </div>
+      <div class="badge-row">
+        <span class="badge">OpenUtau</span>
+        <span class="badge">X Studio</span>
+        <span class="badge">SynthV 2</span>
+        <span class="badge">VOCALOID</span>
+      </div>
     </div>
     <h1>虚拟歌姬<span class="accent">中文调教</span>小助手</h1>
     <p class="hero-desc">将<span class="accent">中文音声</span>转化为带<span class="accent">音高参数</span>与<span class="accent">拼音歌词</span>的 OpenUtau / X Studio / Synthesizer V 2 / VOCALOID 工程。</p>
@@ -309,9 +316,9 @@
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               下载 Synthesizer V 2 工程 (.svp)
             </button>
-            <button id="download-vsqx" class="btn primary small" type="button" disabled>
+            <button id="download-vocaloid" class="btn primary small" type="button" disabled>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              下载 VOCALOID 工程 (.vsqx)
+              下载 VOCALOID 工程
             </button>
             <button id="download-ufdata" class="btn outline small" type="button" disabled>
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -395,6 +402,23 @@
       <div class="confirm-actions">
         <button id="clear-cache-cancel" class="btn outline" type="button">取消</button>
         <button id="clear-cache-confirm" class="btn destructive" type="button">确认清除</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="vocaloid-export-modal" class="confirm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="vocaloid-export-title" aria-describedby="vocaloid-export-desc">
+    <div class="confirm-backdrop" data-vocaloid-cancel></div>
+    <div class="confirm-card vocaloid-export-card" role="document">
+      <div class="confirm-head">
+        <h2 id="vocaloid-export-title">选择 VOCALOID 工程格式</h2>
+      </div>
+      <p id="vocaloid-export-desc" class="confirm-desc"><strong>VPR 工程</strong>：适用于 VOCALOID 5 及以上，音高线更忠实。<br><strong>VSQX 工程</strong>：适用于 VOCALOID 4 及以上，兼容性更好。</p>
+      <div class="vocaloid-format-choices">
+        <button id="download-vpr" class="btn primary" type="button">VPR 工程</button>
+        <button id="download-vsqx" class="btn primary" type="button">VSQX 工程</button>
+      </div>
+      <div class="confirm-actions">
+        <button id="vocaloid-export-cancel" class="btn outline" type="button">取消</button>
       </div>
     </div>
   </div>

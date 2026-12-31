@@ -201,7 +201,8 @@ button:disabled { cursor: not-allowed; opacity: .5; }
 .locale-btn:hover:not([aria-pressed="true"]) { color: var(--text); }
 .locale-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .locale-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.badges { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.badges { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.badge-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
 .badge {
   display: inline-flex;
   align-items: center;
@@ -1637,6 +1638,8 @@ body {
   font-weight: 700;
 }
 .confirm-actions .btn.destructive:hover:not(:disabled) { background: #cf3a3f; }
+.vocaloid-format-choices { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.vocaloid-format-choices .btn { justify-content: center; width: 100%; padding: 10px 14px; font-size: 13px; }
 @media (max-width: 720px) {
   .confirm-modal { padding: 14px; }
   .confirm-card { padding: 18px 16px 14px; }
@@ -2027,12 +2030,18 @@ body.modal-open { overflow: hidden; }
   .hf-mode-option { font-size: 10px; }
   .hf-mode-option span { padding: 3px 5px; }
   .badges {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+  }
+  .badge-row {
     display: grid;
     grid-template-columns: repeat(2, max-content);
     justify-content: center;
     justify-items: center;
     gap: 5px 6px;
-    max-width: 100%;
   }
   .badge {
     padding: 2px 8px;
@@ -2066,7 +2075,7 @@ body.modal-open { overflow: hidden; }
   }
 }
 @media (max-width: 360px) {
-  .badges { gap: 4px; }
+  .badges, .badge-row { gap: 4px; }
   .badge { padding: 2px 7px; font-size: 10px; }
   .badge::before { margin-right: 3px; }
 }

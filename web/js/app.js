@@ -1,9 +1,9 @@
 // Vocal Project Web: recording/upload -> PinyinASR + hybrid pitch + GAME notes
-// -> vocal project (OpenUtau .ustx / X Studio 3 .svip3 / SynthV 2 .svp / VOCALOID .vsqx / UtaFormatix .ufdata).
+// -> vocal project (OpenUtau .ustx / X Studio 3 .svip3 / SynthV 2 .svp / VOCALOID .vsqx/.vpr / UtaFormatix .ufdata).
 import { extractHanzi, alignTranscript, chooseReading, applyContextualReadingOverrides } from "./align.js";
 import { synthesizeEdgeTts } from "./tts.js";
 import { buildVocalProject, midiToName, hzToMidi, samplePitchSplice, VOICED_CONFIDENCE_THRESHOLD } from "./project.js";
-import { irToOpenUtauUstx, irToSynthVSvp, irToUfData, irToXStudioSvip3, irToVocaloidVsqx } from "./exporters.js";
+import { irToOpenUtauUstx, irToSynthVSvp, irToUfData, irToXStudioSvip3, irToVocaloidVsqx, irToVocaloidVpr } from "./exporters.js";
 import { ASSET_MODE } from "./asset_config.js";
 
 const SAMPLE_RATE = 16000;
@@ -163,6 +163,7 @@ const INFO_NODES = {
       "X Studio 3 .svip3：protobuf，含拼音歌词与 edited_pitch_line，并自动保证音符 ≥60 ms。",
       "Synthesizer V 2 .svp：JSON，含拼音歌词、Mandarin 语言设置与连续 pitchControls 音高曲线。",
       "VOCALOID .vsqx：VSQX4 XML，含拼音歌词、PBS/PIT 音高控制曲线。",
+      "VOCALOID 5/6 .vpr：写入每个音符的 directPitches 锁定音高曲线，保持原始音符 key。",
       "UtaFormatix Data .ufdata：JSON 中间格式；所有文件均由浏览器本地生成并下载。",
     ],
     files: "exporters.js · app.js",
@@ -210,6 +211,7 @@ function selectInfoNode(id) {
 
 let infoModalLastFocus = null;
 let clearCacheLastFocus = null;
+let vocaloidExportLastFocus = null;
 let activeInfoTab = "flow";
 function setInfoTab(tabId, { focusTab = false } = {}) {
   if (!els.infoModal) return;
@@ -360,6 +362,10 @@ const els = {
   hfMirrorModeEl: $("hf-mirror-mode"),
   clearModelCache: $("clear-model-cache"),
   clearCacheModal: $("clear-cache-modal"),
+  vocaloidExportModal: $("vocaloid-export-modal"),
+  vocaloidExportCancel: $("vocaloid-export-cancel"),
+  downloadVocaloid: $("download-vocaloid"),
+  downloadVpr: $("download-vpr"),
   clearCacheSize: $("clear-cache-size"),
   clearCacheCancel: $("clear-cache-cancel"),
   clearCacheConfirm: $("clear-cache-confirm"),
@@ -684,6 +690,28 @@ function closeClearCacheConfirm({ restoreFocus = true } = {}) {
     const target = clearCacheLastFocus && typeof clearCacheLastFocus.focus === "function"
       ? clearCacheLastFocus
       : els.clearModelCache;
+    if (target) target.focus({ preventScroll: true });
+  }
+}
+function openVocaloidExportModal() {
+  if (!els.vocaloidExportModal || !els.vocaloidExportModal.hidden) return;
+  if (!state.project || !state.project.notes || !state.project.notes.length) return;
+  vocaloidExportLastFocus = document.activeElement;
+  els.vocaloidExportModal.hidden = false;
+  document.body.classList.add("modal-open");
+  const target = els.downloadVpr && !els.downloadVpr.disabled
+    ? els.downloadVpr
+    : (els.downloadVsqx && !els.downloadVsqx.disabled ? els.downloadVsqx : els.vocaloidExportCancel);
+  if (target) target.focus({ preventScroll: true });
+}
+function closeVocaloidExportModal({ restoreFocus = true } = {}) {
+  if (!els.vocaloidExportModal || els.vocaloidExportModal.hidden) return;
+  els.vocaloidExportModal.hidden = true;
+  document.body.classList.remove("modal-open");
+  if (restoreFocus) {
+    const target = vocaloidExportLastFocus && typeof vocaloidExportLastFocus.focus === "function"
+      ? vocaloidExportLastFocus
+      : els.downloadVocaloid;
     if (target) target.focus({ preventScroll: true });
   }
 }
@@ -1200,6 +1228,8 @@ function updateControls() {
   els.downloadUstx.disabled = !hasProject;
   els.downloadSvip3.disabled = !hasProject;
   els.downloadSvp.disabled = !hasProject;
+  els.downloadVocaloid.disabled = !hasProject;
+  els.downloadVpr.disabled = !hasProject;
   els.downloadVsqx.disabled = !hasProject;
   els.downloadUfdata.disabled = !hasProject;
   if (els.clearModelCache) {
@@ -2687,12 +2717,24 @@ els.downloadSvp.addEventListener("click", () => {
   downloadBlob(name, new Blob([text], { type: "application/json;charset=utf-8" }));
   log(`已导出 Synthesizer V Studio 2：${name}`);
 });
+els.downloadVocaloid.addEventListener("click", () => {
+  openVocaloidExportModal();
+});
+els.downloadVpr.addEventListener("click", () => {
+  if (!state.project) return;
+  const bytes = irToVocaloidVpr(state.project.ir);
+  const name = `${safeBaseName()}.vpr`;
+  downloadBlob(name, new Blob([bytes], { type: "application/octet-stream" }));
+  log(`已导出 VOCALOID 5：${name}`);
+  closeVocaloidExportModal({ restoreFocus: false });
+});
 els.downloadVsqx.addEventListener("click", () => {
   if (!state.project) return;
   const text = irToVocaloidVsqx(state.project.ir);
   const name = `${safeBaseName()}.vsqx`;
   downloadBlob(name, new Blob([text], { type: "application/xml;charset=utf-8" }));
-  log(`已导出 VOCALOID：${name}`);
+  log(`已导出 VOCALOID 4：${name}`);
+  closeVocaloidExportModal({ restoreFocus: false });
 });
 els.downloadUfdata.addEventListener("click", () => {
   if (!state.project) return;
@@ -2867,6 +2909,35 @@ if (els.infoModal) {
       }
     });
   }
+}
+if (els.vocaloidExportModal) {
+  els.vocaloidExportModal.addEventListener("click", (ev) => {
+    if (ev.target instanceof Element && ev.target.closest("[data-vocaloid-cancel]")) closeVocaloidExportModal();
+  });
+  if (els.vocaloidExportCancel) els.vocaloidExportCancel.addEventListener("click", () => closeVocaloidExportModal());
+  window.addEventListener("keydown", (ev) => {
+    if (els.vocaloidExportModal.hidden) return;
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      closeVocaloidExportModal();
+      return;
+    }
+    if (ev.key === "Tab") {
+      const focusable = [els.downloadVpr, els.downloadVsqx, els.vocaloidExportCancel]
+        .filter((el) => el && !el.disabled);
+      if (focusable.length > 0) {
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (ev.shiftKey && (document.activeElement === first || document.activeElement === els.vocaloidExportModal)) {
+          ev.preventDefault();
+          last.focus();
+        } else if (!ev.shiftKey && document.activeElement === last) {
+          ev.preventDefault();
+          first.focus();
+        }
+      }
+    }
+  });
 }
 if (els.clearCacheModal) {
   els.clearCacheModal.addEventListener("click", (ev) => {

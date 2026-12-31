@@ -23,6 +23,7 @@
 | OpenUtau | `.ustx` |
 | X Studio 3 | `.svip3` |
 | Synthesizer V Studio 2 | `.svp` |
+| VOCALOID 5/6 (VPR，锁定音高) | `.vpr` |
 | VOCALOID (VSQX4) | `.vsqx` |
 | UtaFormatix Data | `.ufdata` |
 

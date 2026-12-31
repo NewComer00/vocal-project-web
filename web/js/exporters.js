@@ -1117,8 +1117,8 @@ function buildVsqxBasePitchSimulator(notes, secondsAtTick) {
 
 const VSQX_PITCH_SAMPLE_TICKS = 5;
 
-function buildVsqxPitchControls(notes, pitch, secondsAtTick) {
-  if (!notes.length) return "";
+function buildVsqxPitchControlList(notes, pitch, secondsAtTick) {
+  if (!notes.length) return [];
   const baseAtTick = buildVsqxBasePitchSimulator(notes, secondsAtTick);
   const sampleMap = new Map();
   let minTick = Infinity;
@@ -1141,7 +1141,7 @@ function buildVsqxPitchControls(notes, pitch, secondsAtTick) {
     minTick = Math.min(minTick, note.tickOn);
     maxTick = Math.max(maxTick, note.tickOff);
   }
-  if (!Number.isFinite(minTick) || !Number.isFinite(maxTick)) return "";
+  if (!Number.isFinite(minTick) || !Number.isFinite(maxTick)) return [];
   const isAbsolute = !pitch || pitch.isAbsolute !== false;
   const rangeStart = Math.max(0, Math.floor(minTick / VSQX_PITCH_SAMPLE_TICKS) * VSQX_PITCH_SAMPLE_TICKS);
   const rangeEnd = Math.ceil(maxTick / VSQX_PITCH_SAMPLE_TICKS) * VSQX_PITCH_SAMPLE_TICKS;
@@ -1188,6 +1188,11 @@ function buildVsqxPitchControls(notes, pitch, secondsAtTick) {
     }
   }
   controls.sort((a, b) => a.tick - b.tick || a.order - b.order);
+  return controls;
+}
+
+function buildVsqxPitchControls(notes, pitch, secondsAtTick) {
+  const controls = buildVsqxPitchControlList(notes, pitch, secondsAtTick);
   const lines = [];
   for (const control of controls) {
     lines.push("            <cc>");
@@ -1395,4 +1400,401 @@ export function irToVocaloidVsqx(ir) {
     "</vsq4>",
   ].filter(Boolean);
   return lines.join("\n") + "\n";
+}
+
+// --- VOCALOID 5/6 VPR (locked directPitches) ---
+
+const VPR_VERSION = { major: 5, minor: 0, revision: 0 };
+const VPR_MIDI_EFFECTS = [
+  {
+    id: "SingingSkill", isBypassed: true, isFolded: false,
+    parameters: [
+      { name: "Amount", value: 5 },
+      { name: "Name", value: "75F04D2B-D8E4-44b8-939B-41CD101E08FD" },
+      { name: "Skill", value: 5 },
+    ],
+  },
+  {
+    id: "VoiceColor", isBypassed: true, isFolded: false,
+    parameters: [
+      { name: "Air", value: 0 }, { name: "Breathiness", value: 0 },
+      { name: "Character", value: 0 }, { name: "Exciter", value: 0 },
+      { name: "Growl", value: 0 }, { name: "Mouth", value: 0 },
+    ],
+  },
+  {
+    id: "RobotVoice", isBypassed: true, isFolded: false,
+    parameters: [{ name: "Mode", value: 1 }],
+  },
+  {
+    id: "DefaultLyric", isBypassed: true, isFolded: false,
+    parameters: [
+      { name: "CHS", value: "a" }, { name: "ENG", value: "Ooh" },
+      { name: "ESP", value: "a" }, { name: "JPN", value: "あ" },
+      { name: "KOR", value: "아" },
+    ],
+  },
+  {
+    id: "Breath", isBypassed: true, isFolded: false,
+    parameters: [
+      { name: "Exhalation", value: 5 }, { name: "Mode", value: 1 },
+      { name: "Type", value: 0 },
+    ],
+  },
+];
+
+// Build per-note directPitches windows from the project pitch curve with the
+// same storage layout VOCALOID uses for locked/rendered pitch curves: each
+// note carries all curve segments intersecting [noteStart - 2 beats,
+// noteEnd + 2 beats], separated by ZeroPitch markers at segment/window edges.
+function buildVprDirectPitches(notes, pitch) {
+  if (!notes.length || !pitch || !Array.isArray(pitch.ticks) || !Array.isArray(pitch.values)) return new Map();
+  const isAbsolute = pitch.isAbsolute !== false;
+  const gridMap = new Map();
+  const gridTicks = [];
+  for (let i = 0; i < pitch.ticks.length; i++) {
+    const tick = Number(pitch.ticks[i]);
+    const value = Number(pitch.values[i]);
+    if (!Number.isFinite(tick) || !Number.isFinite(value)) continue;
+    const rounded = Math.round(tick);
+    let absMidi = value;
+    if (!isAbsolute) {
+      const active = findActiveNote(notes, rounded);
+      if (!active) continue;
+      absMidi = active.key + value;
+    }
+    if (!gridMap.has(rounded)) gridTicks.push(rounded);
+    gridMap.set(rounded, absMidi);
+  }
+  if (!gridMap.size) return new Map();
+  gridTicks.sort((a, b) => a - b);
+  const sampleTargetAt = (tick) => {
+    let lo = 0;
+    let hi = gridTicks.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (gridTicks[mid] < tick) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo < gridTicks.length && gridTicks[lo] === tick) return gridMap.get(tick);
+    if (lo <= 0) return gridMap.get(gridTicks[0]);
+    if (lo >= gridTicks.length) return gridMap.get(gridTicks[gridTicks.length - 1]);
+    const a = gridTicks[lo - 1];
+    const b = gridTicks[lo];
+    const va = gridMap.get(a);
+    const vb = gridMap.get(b);
+    return va + (vb - va) * ((tick - a) / Math.max(1, b - a));
+  };
+  // VOCALOID expands directPitches as piecewise-constant samples (a point
+  // holds until the next point), and the "ZeroPitch" string is a missing-pitch
+  // marker rather than a reset to the note key. Keep explicit numeric points
+  // across every near-zero plateau and use a small non-zero anchor so numeric
+  // zero / sub-cent values cannot be treated as unset and inherit the previous
+  // non-zero value.
+  const encodeCents = (cents) => {
+    const v = Math.abs(cents) < 0.5 ? (cents < 0 ? -2 : 2) : cents;
+    return Number(v.toFixed(4));
+  };
+
+  // Split notes into contiguous phrase groups; rests break direct-pitch segments.
+  const groups = [];
+  for (const note of notes) {
+    const last = groups[groups.length - 1];
+    if (last && note.tickOn <= last.end) {
+      last.end = Math.max(last.end, note.tickOff);
+      last.notes.push(note);
+    } else {
+      groups.push({ start: note.tickOn, end: note.tickOff, notes: [note] });
+    }
+  }
+  const groupPoints = groups.map((group) => {
+    const ticks = new Set([group.start, group.end]);
+    const firstGrid = Math.ceil(group.start / VSQX_PITCH_SAMPLE_TICKS) * VSQX_PITCH_SAMPLE_TICKS;
+    for (let tick = firstGrid; tick <= group.end; tick += VSQX_PITCH_SAMPLE_TICKS) ticks.add(tick);
+    const points = [...ticks].sort((a, b) => a - b).map((tick) => ({
+      tick,
+      absMidi: sampleTargetAt(tick),
+    }));
+    return { ...group, points };
+  });
+  const globalStart = groupPoints[0].start;
+  const globalEnd = groupPoints[groupPoints.length - 1].end;
+
+  const result = new Map();
+  for (const note of notes) {
+    const winStart = Math.max(globalStart, note.tickOn - 960);
+    const winEnd = Math.min(globalEnd, note.tickOff + 960);
+    const direct = [];
+    for (const group of groupPoints) {
+      if (group.end <= winStart || group.start >= winEnd) continue;
+      const clipStart = Math.max(group.start, winStart);
+      const clipEnd = Math.min(group.end, winEnd);
+      if (clipEnd <= clipStart) continue;
+      const seen = new Set();
+      const pushPoint = (tick) => {
+        if (tick < clipStart || tick >= clipEnd || seen.has(tick)) return;
+        seen.add(tick);
+        direct.push({
+          pos: tick - note.tickOn,
+          value: encodeCents((sampleTargetAt(tick) - note.key) * 100),
+        });
+      };
+      pushPoint(clipStart);
+      for (const point of group.points) pushPoint(point.tick);
+      direct.push({
+        pos: clipEnd - note.tickOn,
+        value: "ZeroPitch",
+      });
+    }
+    if (direct.length) result.set(note, direct);
+  }
+  return result;
+}
+function vprCrc32(bytes) {
+  let table = vprCrc32.table;
+  if (!table) {
+    table = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      table[n] = c >>> 0;
+    }
+    vprCrc32.table = table;
+  }
+  let crc = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) crc = table[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function buildVprZip(entries) {
+  const encoder = new TextEncoder();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+  for (const entry of entries) {
+    const nameBytes = encoder.encode(entry.name);
+    const data = entry.data || new Uint8Array(0);
+    const crc = vprCrc32(data);
+    const local = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(local.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(6, 0x0800, true);
+    lv.setUint16(8, 0, true);
+    lv.setUint16(10, 0, true);
+    lv.setUint16(12, 33, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, data.length, true);
+    lv.setUint32(22, data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    local.set(nameBytes, 30);
+    localParts.push(local, data);
+    const central = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(central.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, 0, true);
+    cv.setUint16(14, 33, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, data.length, true);
+    cv.setUint32(24, data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    central.set(nameBytes, 46);
+    centralParts.push(central);
+    offset += local.length + data.length;
+  }
+  let centralSize = 0;
+  for (const part of centralParts) centralSize += part.length;
+  const end = new Uint8Array(22);
+  const ev = new DataView(end.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, centralSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+  const out = new Uint8Array(offset + centralSize + end.length);
+  let pos = 0;
+  for (const part of localParts) { out.set(part, pos); pos += part.length; }
+  for (const part of centralParts) { out.set(part, pos); pos += part.length; }
+  out.set(end, pos);
+  return out;
+}
+
+function stringifyVprSequence(sequence) {
+  const text = JSON.stringify(sequence);
+  // VOCALOID's VPR reader expects directPitch cents as floating-point JSON
+  // numbers. Integer JSON tokens such as 2 can be discarded/misread, so force
+  // an explicit .0 suffix for integer-valued directPitch points.
+  return text.replace(/"directPitches":\[([^\]]*)\]/g, (_, body) => (
+    `"directPitches":[${body.replace(/"value":(-?\d+)(?=[,}])/g, (__, n) => `"value":${n}.0`)}]`
+  ));
+}
+
+export function irToVocaloidVpr(ir) {
+  const project = ir?.project || {};
+  const track = project.tracks?.[0] || {};
+  const bpm = getBpm(ir);
+  const resolution = 480;
+  const rawTimeSignatures = Array.isArray(project.timeSignatures) && project.timeSignatures.length
+    ? project.timeSignatures
+    : [{ measurePosition: 0, numerator: 4, denominator: 4 }];
+  const timeSignatures = rawTimeSignatures
+    .filter((ts) => ts && Number.isFinite(Number(ts.numerator)) && Number.isFinite(Number(ts.denominator)))
+    .map((ts) => ({
+      measurePosition: Math.max(0, Math.round(Number(ts.measurePosition) || 0)),
+      numerator: Math.max(1, Math.round(Number(ts.numerator))),
+      denominator: Math.max(1, Math.round(Number(ts.denominator))),
+    }))
+    .sort((a, b) => a.measurePosition - b.measurePosition);
+  if (!timeSignatures.length) timeSignatures.push({ measurePosition: 0, numerator: 4, denominator: 4 });
+  const measurePrefix = Math.max(1, Math.round(Number(project.measurePrefix) || 0));
+  const ticksInMeasure = Math.max(1, Math.round((resolution * 4 * timeSignatures[0].numerator) / timeSignatures[0].denominator));
+  const tickPrefix = ticksInMeasure * measurePrefix;
+
+  const notes = (track.notes || [])
+    .filter((n) => n && Number.isFinite(n.tickOn) && Number.isFinite(n.tickOff)
+      && Number.isFinite(n.key) && n.tickOff > n.tickOn)
+    .map((n) => {
+      const tickOn = Math.max(0, Math.round(n.tickOn));
+      const tickOff = Math.max(tickOn + 1, Math.round(n.tickOff));
+      return {
+        tickOn,
+        tickOff,
+        key: Math.max(0, Math.min(127, Math.round(n.key))),
+        lyric: String(n.lyric ?? ""),
+      };
+    })
+    .sort((a, b) => a.tickOn - b.tickOn || a.tickOff - b.tickOff);
+  const playTime = notes.reduce((max, n) => Math.max(max, n.tickOff), 0);
+  const directPitchesByNote = buildVprDirectPitches(notes, track.pitch);
+
+  const rawTempos = Array.isArray(project.tempos) && project.tempos.length
+    ? project.tempos
+    : [{ tickPosition: 0, bpm }];
+  const tempos = rawTempos
+    .filter((t) => t && Number.isFinite(Number(t.bpm)) && Number(t.bpm) > 0)
+    .map((t, index) => ({
+      pos: index === 0 ? 0 : Math.max(0, Math.round(Number(t.tickPosition) || 0)) + tickPrefix,
+      value: Math.max(1, Math.round(Number(t.bpm) * 100)),
+    }))
+    .sort((a, b) => a.pos - b.pos);
+  if (!tempos.length) tempos.push({ pos: 0, value: 12000 });
+
+  const noteModels = notes.map((note) => {
+    const isContinuation = note.lyric === "-";
+    const phonemes = isContinuation ? "-" : (pinyinToVocaloidPhonemes(note.lyric) || "a");
+    const duration = note.tickOff - note.tickOn;
+    const model = {
+      duration,
+      exp: { opening: 127 },
+      isProtected: false,
+      langID: 4,
+      lyric: note.lyric || "a",
+      number: note.key,
+      phoneme: phonemes,
+      pos: note.tickOn,
+      singingSkill: { duration: 158, weight: { pre: 64, post: 64 } },
+      velocity: 64,
+      vibrato: { type: 0, duration: 0 },
+    };
+    const direct = directPitchesByNote.get(note);
+    if (direct && direct.length) model.directPitches = direct;
+    return model;
+  });
+  const projectName = String(project.name || track.name || "untitled");
+  const trackName = String(track.name || "vocal");
+  const voiceId = "BEY8C2TZLDXHZECF";
+  const voiceName = "XinhuaV4CHN";
+  const sequence = {
+    masterTrack: {
+      loop: { begin: 0, end: playTime, isEnabled: true },
+      samplingRate: 44100,
+      tempo: {
+        events: tempos,
+        global: { isEnabled: false, value: 12000 },
+        height: 0,
+        isFolded: false,
+      },
+      timeSig: {
+        events: timeSignatures.map((ts, index) => ({
+          bar: index === 0 ? 0 : ts.measurePosition + measurePrefix,
+          denom: ts.denominator,
+          numer: ts.numerator,
+        })),
+        isFolded: false,
+      },
+      volume: {
+        isFolded: false,
+        height: 0,
+        events: [{ pos: 0, value: 0 }],
+      },
+    },
+    title: projectName,
+    vender: "Yamaha Corporation",
+    version: { ...VPR_VERSION },
+    voices: [{ compID: voiceId, name: voiceName }],
+    tracks: [{
+      busNo: 0,
+      color: 0,
+      height: 0,
+      isFolded: false,
+      isMuted: false,
+      isSoloMode: false,
+      name: trackName,
+      panpot: { isFolded: true, height: 40, events: [{ pos: 0, value: 0 }] },
+      type: 0,
+      volume: { isFolded: true, height: 40, events: [{ pos: 0, value: 0 }] },
+      parts: notes.length ? [{
+        duration: playTime,
+        midiEffects: JSON.parse(JSON.stringify(VPR_MIDI_EFFECTS)),
+        notes: noteModels,
+        pos: 0,
+        styleName: "No Effect",
+        voice: { compID: voiceId, langID: 4 },
+        controllers: [
+          { name: "pitchBendSens", events: [{ pos: 0, value: 2 }] },
+          { name: "pitchBend", events: [{ pos: 0, value: 0 }] },
+        ],
+      }] : [],
+    }],
+  };
+  const encoder = new TextEncoder();
+  return buildVprZip([{
+    name: "Project\\sequence.json",
+    data: encoder.encode(stringifyVprSequence(sequence)),
+  }]);
+}
+
+export function irToVocaloidVprSequence(ir) {
+  const bytes = irToVocaloidVpr(ir);
+  const decoder = new TextDecoder();
+  let pos = 0;
+  while (pos + 30 <= bytes.length
+    && bytes[pos] === 0x50 && bytes[pos + 1] === 0x4b
+    && bytes[pos + 2] === 0x03 && bytes[pos + 3] === 0x04) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset + pos);
+    const size = view.getUint32(18, true);
+    const nameLen = view.getUint16(26, true);
+    const extraLen = view.getUint16(28, true);
+    const name = decoder.decode(bytes.subarray(pos + 30, pos + 30 + nameLen));
+    const dataStart = pos + 30 + nameLen + extraLen;
+    if (name.endsWith("sequence.json")) {
+      return decoder.decode(bytes.subarray(dataStart, dataStart + size));
+    }
+    pos = dataStart + size;
+  }
+  return "";
 }

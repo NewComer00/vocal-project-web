@@ -12,6 +12,14 @@ test("PWA manifest, icons, install button and service worker shell are consisten
   assert.match(html, /id="install-app"/);
   assert.match(html, /id="install-help"[^>]*>这是什么？<\/button>/);
   assert.match(html, /id="clear-model-cache"/);
+  assert.match(html, /id="download-vocaloid"/);
+  assert.match(html, /id="vocaloid-export-modal"[^>]*hidden/);
+  assert.match(html, /id="download-vpr"/);
+  assert.match(html, /id="download-vsqx"/);
+  assert.match(html, /id="download-vpr" class="btn primary" type="button">VPR 工程<\/button>/);
+  assert.match(html, /id="download-vsqx" class="btn primary" type="button">VSQX 工程<\/button>/);
+  assert.match(html, /适用于 VOCALOID 5 及以上，音高线更忠实/);
+  assert.match(html, /适用于 VOCALOID 4 及以上，兼容性更好/);
   assert.match(html, /id="clear-cache-modal"[^>]*hidden role="dialog"/);
   assert.match(html, /id="clear-cache-cancel"/);
   assert.match(html, /id="clear-cache-confirm"/);
@@ -21,6 +29,12 @@ test("PWA manifest, icons, install button and service worker shell are consisten
   assert.match(html, /data-demo="mingtian"/);
   assert.match(html, /data-demo="molihua"/);
   assert.match(html, /data-demo="songbie"/);
+  assert.equal((html.match(/class="badge-row"/g) || []).length, 2);
+  assert.match(html, /<span class="badge">OpenUtau<\/span>/);
+  assert.match(html, /<span class="badge">X Studio<\/span>/);
+  assert.match(html, /<span class="badge">SynthV 2<\/span>/);
+  assert.match(html, /<span class="badge">VOCALOID<\/span>/);
+  assert.doesNotMatch(html, /OpenUtau · X Studio · SynthV 2 · VOCALOID<\/span>/);
   assert.equal((html.match(/class="edge-case-art"/g) || []).length, 8);
   assert.match(html, /id="edge-install-help"/);
   assert.match(html, /id="android-firefox-help"/);
@@ -44,6 +58,9 @@ test("PWA manifest, icons, install button and service worker shell are consisten
   assert.match(appJs, /openInfoModal\(\{ tab: "install", sectionId: "edge-install-help" \}\)/);
   assert.match(appJs, /els\.clearModelCache\.addEventListener\("click", openClearCacheConfirm\)/);
   assert.match(appJs, /function openClearCacheConfirm\(/);
+  assert.match(appJs, /import \{.*irToVocaloidVpr.*\} from "\.\/exporters\.js"/);
+  assert.match(appJs, /function openVocaloidExportModal\(/);
+  assert.match(appJs, /els\.downloadVpr\.addEventListener\("click"/);
   assert.match(appJs, /MFCC 转折与音符核起点/);
   assert.match(appJs, /孤独地转.*de.*地上.*di/);
   assert.match(appJs, /单调动态规划按起点、音符中心与区间误差分组/);
