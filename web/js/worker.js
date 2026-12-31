@@ -533,7 +533,7 @@ async function timed(step, fn) {
   const t0 = performance.now();
   try {
     const result = await fn();
-    log(`[耗时] ${step}：${((performance.now() - t0) / 1000).toFixed(2)} s`);
+    log(`${step}：${((performance.now() - t0) / 1000).toFixed(2)} s`);
     return result;
   } catch (e) {
     log(`[失败] ${step}（${((performance.now() - t0) / 1000).toFixed(2)} s）：${e?.name || "Error"} - ${errMsg(e)}`);
